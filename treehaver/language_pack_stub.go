@@ -6,10 +6,6 @@ func ParseWithLanguagePack(request ParserRequest) ParseResult[LanguagePackAnalys
 	return languagePackUnavailable[LanguagePackAnalysis](request.Language)
 }
 
-func ProcessWithLanguagePack(request ProcessRequest) ParseResult[LanguagePackProcessAnalysis] {
-	return languagePackUnavailable[LanguagePackProcessAnalysis](request.Language)
-}
-
 func languagePackUnavailable[T any](language string) ParseResult[T] {
 	return ParseResult[T]{
 		OK: false,

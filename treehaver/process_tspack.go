@@ -1,0 +1,104 @@
+//go:build (tspack || tspack_dev) && !smcore
+
+package treehaver
+
+import (
+	"slices"
+	"strings"
+
+	tspack "github.com/xberg-io/tree-sitter-language-pack/packages/go"
+)
+
+func ProcessWithLanguagePack(request ProcessRequest) ParseResult[LanguagePackProcessAnalysis] {
+	if err := ensureLanguageAvailable(request.Language); err != nil {
+		return ParseResult[LanguagePackProcessAnalysis]{
+			OK: false,
+			Diagnostics: []Diagnostic{
+				{
+					Severity: SeverityError,
+					Category: CategoryUnsupportedFeature,
+					Message:  err.Error(),
+				},
+			},
+		}
+	}
+
+	result, err := tspack.Process(request.Source, tspack.ProcessConfig{
+		Language:    request.Language,
+		Structure:   boolPtr(true),
+		Imports:     boolPtr(true),
+		Diagnostics: true,
+	})
+	if err != nil {
+		return ParseResult[LanguagePackProcessAnalysis]{
+			OK: false,
+			Diagnostics: []Diagnostic{
+				{
+					Severity: SeverityError,
+					Category: CategoryUnsupportedFeature,
+					Message:  err.Error(),
+				},
+			},
+		}
+	}
+
+	analysis := LanguagePackProcessAnalysis{
+		Language:    request.Language,
+		Structure:   make([]ProcessStructureItem, 0, len(result.Structure)),
+		Imports:     make([]ProcessImportInfo, 0, len(result.Imports)),
+		Diagnostics: make([]ProcessDiagnostic, 0, len(result.Diagnostics)),
+		BackendRef:  KreuzbergLanguagePackBackend,
+	}
+	for _, item := range result.Structure {
+		analysis.Structure = append(analysis.Structure, ProcessStructureItem{
+			Kind: strings.ToLower(string(item.Kind)),
+			Name: derefStringPtr(item.Name),
+			Span: processSpanFromLanguagePack(item.Span),
+		})
+	}
+	for _, item := range result.Imports {
+		analysis.Imports = append(analysis.Imports, ProcessImportInfo{
+			Source:     item.Source,
+			SourceKind: ProcessImportSourceRawSource,
+			Items:      slices.Clone(item.Items),
+			Span:       processSpanFromLanguagePack(item.Span),
+		})
+	}
+	for _, item := range result.Diagnostics {
+		analysis.Diagnostics = append(analysis.Diagnostics, ProcessDiagnostic{
+			Message:  item.Message,
+			Severity: string(item.Severity),
+		})
+	}
+
+	return ParseResult[LanguagePackProcessAnalysis]{
+		OK:          true,
+		Diagnostics: []Diagnostic{},
+		Analysis:    &analysis,
+	}
+}
+
+func boolPtr(value bool) *bool {
+	return &value
+}
+
+func derefStringPtr(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func processSpanFromLanguagePack(span *tspack.Span) ProcessSpan {
+	if span == nil {
+		return ProcessSpan{}
+	}
+	return ProcessSpan{
+		StartByte: int(span.StartByte),
+		EndByte:   int(span.EndByte),
+		StartRow:  int(span.StartLine),
+		StartCol:  int(span.StartColumn),
+		EndRow:    int(span.EndLine),
+		EndCol:    int(span.EndColumn),
+	}
+}
