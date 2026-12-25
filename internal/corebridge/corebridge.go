@@ -87,8 +87,11 @@ func Execute(request Request) (*core.OperationResult, error) {
 			Dialect: core.Ptr(request.Dialect), ProfileID: core.Ptr(request.Profile.ProfileID),
 			RequiredCapabilities: []string{request.Policy.Operation}},
 		ParserSelection: &core.OperationParserSelection{Backend: core.Ptr(parser)},
-	}, core.ParseLimits{MaxBatchItems: 3, MaxInputBytes: 64 << 20, MaxNodes: 1_000_000, MaxDiagnostics: 1000})
+	}, defaultLimits)
 }
+
+// defaultLimits bounds every core call made through this package.
+var defaultLimits = core.ParseLimits{MaxBatchItems: 3, MaxInputBytes: 64 << 20, MaxNodes: 1_000_000, MaxDiagnostics: 1000}
 
 // Diagnostics projects core diagnostics. A parse rejection of the current
 // (destination) source is astmerge's destination_parse_error.

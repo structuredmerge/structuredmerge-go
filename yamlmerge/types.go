@@ -675,7 +675,5 @@ func MergeYAMLWithBackend(templateSource string, destinationSource string, diale
 		}
 	}
 
-	return MergeYAMLWithParser(templateSource, destinationSource, dialect, func(source string, parseDialect YAMLDialect) astmerge.ParseResult[YAMLAnalysis] {
-		return ParseYAMLWithBackend(source, parseDialect, backend)
-	})
+	return mergeYAMLTemplate(templateSource, destinationSource, dialect)
 }
