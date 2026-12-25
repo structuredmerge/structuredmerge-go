@@ -19,15 +19,20 @@ run = "go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest run 
 description = "Build structuredmerge-core-ffi at core/CORE_COMMIT into core/.lib"
 run = "workspace-scripts/build_core_ffi.sh"
 
+[tasks.core-grammars]
+description = "Download the grammars cached-only core parsers need before tests"
+depends = ["core-ffi"]
+run = "go run ./internal/cmd/prepare-core-grammars"
+
 [tasks.typecheck]
 run = "go test ./... -run '^$'"
 
 [tasks.test]
-depends = ["core-ffi"]
+depends = ["core-grammars"]
 run = "go test ./..."
 
 [tasks.check]
-depends = ["core-ffi"]
+depends = ["core-grammars"]
 run = "test -z \"$(gofmt -l $(find . -name '*.go' -type f))\" && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest run ./... && go test ./..."
 
 [tasks.release]
