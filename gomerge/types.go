@@ -150,10 +150,6 @@ func processRequest(source string) treehaver.ProcessRequest {
 	return treehaver.ProcessRequest{Source: source, Language: "go"}
 }
 
-func sliceSpan(source string, span treehaver.ProcessSpan) string {
-	return strings.TrimSpace(source[span.StartByte:span.EndByte])
-}
-
 func lineAnchoredSpan(source string, span treehaver.ProcessSpan) string {
 	lineStart := strings.LastIndex(source[:span.StartByte], "\n")
 	if lineStart >= 0 {
@@ -162,6 +158,23 @@ func lineAnchoredSpan(source string, span treehaver.ProcessSpan) string {
 		lineStart = 0
 	}
 	return strings.TrimSpace(source[lineStart:span.EndByte])
+}
+
+// importStatementText returns the whole import line that holds span.
+// Core reports only the import spec (for example `"fmt"`), so the line is
+// recovered from the source. A spec inside an `import ( ... )` group gets an
+// `import ` prefix so the text stands alone as a statement.
+func importStatementText(source string, span treehaver.ProcessSpan) string {
+	start := strings.LastIndex(source[:span.StartByte], "\n") + 1
+	end := len(source)
+	if offset := strings.Index(source[span.EndByte:], "\n"); offset >= 0 {
+		end = span.EndByte + offset
+	}
+	line := strings.TrimSpace(source[start:end])
+	if strings.HasPrefix(line, "import ") || strings.HasPrefix(line, "import\t") {
+		return line
+	}
+	return "import " + strings.TrimSpace(source[span.StartByte:span.EndByte])
 }
 
 func ParseGo(source string, _dialect GoDialect) astmerge.ParseResult[GoAnalysis] {
@@ -203,7 +216,7 @@ func ParseGoWithBackend(source string, _dialect GoDialect, backend GoBackend) as
 		candidate := moduleImport{
 			Path:     "",
 			MatchKey: matchKey,
-			Text:     sliceSpan(source, item.Span) + "\n",
+			Text:     importStatementText(source, item.Span) + "\n",
 		}
 		current, ok := dedupedImports[matchKey]
 		if !ok {
