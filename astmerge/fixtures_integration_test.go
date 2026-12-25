@@ -1255,6 +1255,7 @@ func TestSharedFixtureDiagnosticVocabulary(t *testing.T) {
 		CategoryParseError,
 		CategoryDestinationParseError,
 		CategoryUnsupportedFeature,
+		CategoryUnsafeSourceRange,
 		CategoryFallbackApplied,
 		CategoryAmbiguity,
 		CategoryAssumedDefault,
@@ -10252,7 +10253,7 @@ func TestSharedFixtureSuppliedYAMLSnippetSynchronizationAcceptance(t *testing.T)
 			if !strings.Contains(finalContent, "concurrency:") || !strings.Contains(finalContent, "permissions:") {
 				t.Fatalf("expected supplied YAML sections to be applied")
 			}
-			if !strings.Contains(finalContent, "actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd") || !strings.Contains(finalContent, "ruby/setup-ruby@e65c17d16e57e481586a6a5a0282698790062f92") {
+			if !strings.Contains(finalContent, "actions/checkout@1111111111111111111111111111111111111111") || !strings.Contains(finalContent, "ruby/setup-ruby@2222222222222222222222222222222222222222") {
 				t.Fatalf("expected supplied YAML scalar pins to be applied")
 			}
 			if strings.Contains(finalContent, "actions/checkout@v3") || strings.Contains(finalContent, "ruby/setup-ruby@v1") {
