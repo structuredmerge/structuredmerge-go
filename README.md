@@ -188,7 +188,14 @@ Common checks:
 - `mise run check`
 - `go test ./...`
 
-The tree-sitter backend path uses the sibling
-[`tree-sitter-language-pack`][tree-sitter-language-pack] checkout through a local `replace` in `go.mod`.
-Repo tasks build its `ts-pack-core-ffi` crate first and compile with the
-`tspack_dev` build tag.
+The tree-sitter backend path uses the released
+[`tree-sitter-language-pack`][tree-sitter-language-pack] Go binding behind the
+`tspack` build tag.
+
+Package `core` is the alef-generated Go binding for the StructuredMerge Rust
+core, vendored verbatim from core's `packages/go` at the commit in
+`core/CORE_COMMIT` (refresh with `workspace-scripts/sync_core_binding.sh`).
+Families routed through core compile in with the `smcore` build tag. No native
+core artifacts are published yet, so `mise run check` first builds
+`structuredmerge-core-ffi` at the pinned commit into `core/.lib/` (needs Rust;
+set `STRUCTUREDMERGE_CORE_SRC` to reuse a local core checkout).

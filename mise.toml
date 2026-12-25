@@ -1,8 +1,10 @@
 [tools]
 go = "latest"
+# Builds structuredmerge-core-ffi for core/ (no published native artifacts yet).
+rust = "stable"
 
 [env]
-GOFLAGS = "-tags=tspack"
+GOFLAGS = "-tags=tspack,smcore"
 
 [tasks.format]
 run = "gofmt -w $(find . -name '*.go' -type f)"
@@ -13,13 +15,19 @@ run = "test -z \"$(gofmt -l $(find . -name '*.go' -type f))\""
 [tasks.lint]
 run = "go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest run ./..."
 
+[tasks.core-ffi]
+description = "Build structuredmerge-core-ffi at core/CORE_COMMIT into core/.lib"
+run = "workspace-scripts/build_core_ffi.sh"
+
 [tasks.typecheck]
 run = "go test ./... -run '^$'"
 
 [tasks.test]
+depends = ["core-ffi"]
 run = "go test ./..."
 
 [tasks.check]
+depends = ["core-ffi"]
 run = "test -z \"$(gofmt -l $(find . -name '*.go' -type f))\" && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest run ./... && go test ./..."
 
 [tasks.release]

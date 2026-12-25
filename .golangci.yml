@@ -2,6 +2,11 @@ version: "2"
 
 linters:
   default: standard
+  exclusions:
+    # core/ is vendored verbatim from alef's generated packages/go; fix
+    # findings there in structuredmerge core's generator, not here.
+    paths:
+      - ^core/
 
 run:
   tests: true
