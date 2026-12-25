@@ -31,8 +31,12 @@ type Request struct {
 	Profile        Profile
 	Dialect        string
 	ParserLanguage string
-	Policy         core.OperationPolicy
-	Sources        map[core.SourceRole]string
+	// ParserBackend names an already registered core parser (for example a
+	// hosted Go parser). When empty, the language-pack parser for
+	// ParserLanguage is used.
+	ParserBackend string
+	Policy        core.OperationPolicy
+	Sources       map[core.SourceRole]string
 }
 
 var (
@@ -67,9 +71,12 @@ func AnalyzePolicy() core.OperationPolicy {
 
 // Execute runs request through core.ExecuteOperation.
 func Execute(request Request) (*core.OperationResult, error) {
-	parser, err := parserID(request.ParserLanguage)
-	if err != nil {
-		return nil, fmt.Errorf("register %s parser: %w", request.ParserLanguage, err)
+	parser := request.ParserBackend
+	if parser == "" {
+		var err error
+		if parser, err = parserID(request.ParserLanguage); err != nil {
+			return nil, fmt.Errorf("register %s parser: %w", request.ParserLanguage, err)
+		}
 	}
 	sources := make(map[core.SourceRole]core.OperationSource, len(request.Sources))
 	for role, text := range request.Sources {
