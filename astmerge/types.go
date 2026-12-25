@@ -45,6 +45,7 @@ const (
 	CategoryParseError            DiagnosticCategory = "parse_error"
 	CategoryDestinationParseError DiagnosticCategory = "destination_parse_error"
 	CategoryUnsupportedFeature    DiagnosticCategory = "unsupported_feature"
+	CategoryUnsafeSourceRange     DiagnosticCategory = "unsafe_source_range"
 	CategoryFallbackApplied       DiagnosticCategory = "fallback_applied"
 	CategoryAmbiguity             DiagnosticCategory = "ambiguity"
 	CategoryAssumedDefault        DiagnosticCategory = "assumed_default"

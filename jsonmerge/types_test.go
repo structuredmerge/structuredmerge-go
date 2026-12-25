@@ -113,7 +113,7 @@ func TestMergeJSON(t *testing.T) {
 		t.Fatalf("expected merge success, got diagnostics: %+v", result.Diagnostics)
 	}
 
-	expected := "{\"name\":\"structuredmerge\",\"meta\":{\"enabled\":true,\"mode\":\"template\"},\"tags\":[\"destination\"],\"template_only\":1,\"destination_only\":2}"
+	expected := "{\n  \"name\": \"structuredmerge\",\n  \"meta\": {\n    \"enabled\": true,\n    \"mode\": \"template\"\n  },\n  \"tags\": [\"destination\"],\n  \"destination_only\": 2,\n  \"template_only\": 1\n}\n"
 	if *result.Output != expected {
 		t.Fatalf("unexpected merged output: %s", *result.Output)
 	}
@@ -148,19 +148,16 @@ func TestMergeJSONPreservesDestinationArrayAsBaselineArrayPolicy(t *testing.T) {
 	}
 }
 
-func TestMergeJSONAppliesTrailingCommaFallback(t *testing.T) {
+func TestMergeJSONRejectsDestinationTrailingComma(t *testing.T) {
 	result := MergeJSON("{\"alpha\":1}", "{\"beta\":[1,2,],}", DialectJSON)
 
-	if !result.OK || result.Output == nil {
-		t.Fatalf("expected merge success, got diagnostics: %+v", result.Diagnostics)
+	if result.OK || result.Output != nil {
+		t.Fatalf("expected merge failure, got %+v", result)
 	}
-	if *result.Output != "{\"alpha\":1,\"beta\":[1,2]}" {
-		t.Fatalf("unexpected output: %q", *result.Output)
-	}
-	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Category != astmerge.CategoryFallbackApplied {
+	if len(result.Diagnostics) != 1 || result.Diagnostics[0].Category != astmerge.CategoryDestinationParseError {
 		t.Fatalf("unexpected diagnostics: %+v", result.Diagnostics)
 	}
-	if len(result.Policies) != 2 {
+	if len(result.Policies) != 0 {
 		t.Fatalf("unexpected policies: %+v", result.Policies)
 	}
 }
@@ -221,13 +218,13 @@ func TestParseJSONWithLanguagePackReportsStrictSyntaxErrors(t *testing.T) {
 	}
 }
 
-func TestParseJSONWithLanguagePackRejectsJSONCForNow(t *testing.T) {
+func TestParseJSONWithLanguagePackAcceptsJSONC(t *testing.T) {
 	result := ParseJSONWithLanguagePack("{\n  // note\n  \"alpha\":1\n}", DialectJSONC)
 
-	if result.OK {
-		t.Fatalf("expected parse failure")
+	if !result.OK || result.Analysis == nil {
+		t.Fatalf("expected parse success, got diagnostics: %+v", result.Diagnostics)
 	}
-	if len(result.Diagnostics) == 0 || result.Diagnostics[0].Message != "tree-sitter-language-pack json parsing currently supports only the json dialect." {
-		t.Fatalf("unexpected diagnostics: %+v", result.Diagnostics)
+	if len(result.Analysis.Owners) != 1 || result.Analysis.Owners[0].Path != "/alpha" {
+		t.Fatalf("unexpected owners: %+v", result.Analysis.Owners)
 	}
 }

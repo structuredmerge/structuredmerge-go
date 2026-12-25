@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const portableBenchmarkFixtureDigest = "1015727c1a9c4f132dfb8bb51118a594f6ad170459e2af9c73cdb586ec02ce22"
+const portableBenchmarkFixtureDigest = "cc65ce8cb9312e1487fbde257bb80ae53169da6c5e23299957af653af9a616a8"
 
 func portableBenchmarkFixturePath(t *testing.T) string {
 	t.Helper()
@@ -31,7 +31,7 @@ func TestPortableBenchmarkContractCanonicalSummary(t *testing.T) {
 		Schema: "structuredmerge.benchmark/v1",
 		Counts: PortableBenchmarkSummaryCounts{
 			Adapters:                          2,
-			Cases:                             5,
+			Cases:                             6,
 			Results:                           7,
 			SelectedCases:                     5,
 			ScoreEligibleResults:              5,
@@ -40,13 +40,14 @@ func TestPortableBenchmarkContractCanonicalSummary(t *testing.T) {
 		},
 		CaseIDsByOperation: map[string][]string{
 			"diff":           {"case.diff.json.object-update.v1"},
+			"merge2":         {"case.merge2.json.current-owned-fields.v1"},
 			"merge3":         {"case.merge3.json.independent-fields.v1", "case.merge3.json.region-conflict.v1"},
 			"history_replay": {"case.history.ruby.release-events-dotenv-provider.v1"},
 			"metamorphic":    {"case.metamorphic.json.reorder-format.v1"},
 		},
 		CaseIDsByPartition: map[string][]string{
 			"sentinel":    {"case.diff.json.object-update.v1"},
-			"gold":        {"case.merge3.json.independent-fields.v1", "case.merge3.json.region-conflict.v1"},
+			"gold":        {"case.merge2.json.current-owned-fields.v1", "case.merge3.json.independent-fields.v1", "case.merge3.json.region-conflict.v1"},
 			"metamorphic": {"case.metamorphic.json.reorder-format.v1"},
 			"history":     {"case.history.ruby.release-events-dotenv-provider.v1"},
 			"holdout":     {},

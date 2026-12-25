@@ -382,12 +382,9 @@ func TestSharedFixtureJSONFallbackMerge(t *testing.T) {
 		t.Fatalf("unexpected merge status: %+v", result)
 	}
 	assertExpectedDiagnostics(t, result.Diagnostics, expected["diagnostics"].([]any))
-	assertExpectedPolicies(t, result.Policies, []astmerge.PolicyReference{
-		{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"},
-		{Surface: astmerge.PolicySurfaceFallback, Name: "trailing_comma_destination_fallback"},
-	})
-	if result.Output == nil || *result.Output != expected["output"].(string) {
-		t.Fatalf("unexpected output: %+v", result.Output)
+	assertExpectedPolicies(t, result.Policies, []astmerge.PolicyReference{})
+	if result.Output != nil {
+		t.Fatalf("expected no output: %+v", result.Output)
 	}
 }
 
@@ -468,7 +465,6 @@ func TestSharedFixtureJSONFamilyFeatureProfile(t *testing.T) {
 	}
 	assertExpectedPolicies(t, profile.SupportedPolicies, []astmerge.PolicyReference{
 		{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"},
-		{Surface: astmerge.PolicySurfaceFallback, Name: "trailing_comma_destination_fallback"},
 	})
 }
 
