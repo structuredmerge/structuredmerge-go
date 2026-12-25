@@ -22,7 +22,7 @@ run = "workspace-scripts/build_core_ffi.sh"
 [tasks.core-grammars]
 description = "Download the grammars cached-only core parsers need before tests"
 depends = ["core-ffi"]
-run = "go run ./internal/cmd/prepare-core-grammars"
+run = "workspace-scripts/prepare_core_grammars.sh"
 
 [tasks.typecheck]
 run = "go test ./... -run '^$'"
