@@ -267,6 +267,10 @@ typedef struct SMCWorkflowOperation SMCWorkflowOperation;
  * Caller-required registry state, not authentication or a grammar identity lease.
  */
 typedef struct SMCWorkflowRegistryExpectation SMCWorkflowRegistryExpectation;
+/**
+ * Result of a template-into-destination YAML merge.
+ */
+typedef struct SMCYamlTemplateMergeResult SMCYamlTemplateMergeResult;
 
 
 enum SMCAlefFfiErrorCode
@@ -12274,6 +12278,99 @@ uint64_t smc_workflow_registry_expectation_parser_generation(SMCAlefHandle handl
 char *smc_workflow_registry_expectation_parser_digest(SMCAlefHandle handle);
 
 /**
+ * Create a `YamlTemplateMergeResult` from a JSON string. Returns null on failure.
+ * # Safety
+ * JSON string must be valid UTF-8 and null-terminated.
+ * Returned handle must be freed with `smc_yaml_template_merge_result_free`.
+ */
+SMCAlefHandle smc_yaml_template_merge_result_from_json(const char *json);
+
+/**
+ * Serialize a `YamlTemplateMergeResult` to a JSON string. Returns null on failure.
+ * # Safety
+ * `handle` must be a valid, non-zero handle returned by a `smc` function.
+ * The returned string must be freed with `smc_free_string`.
+ */
+char *smc_yaml_template_merge_result_to_json(SMCAlefHandle handle);
+
+/**
+ * Free a `YamlTemplateMergeResult` handle.
+ * # Safety
+ * Handle must have been returned by this library, or be zero.
+ */
+void smc_yaml_template_merge_result_free(SMCAlefHandle handle);
+
+/**
+ * Get the `ok` field from a `YamlTemplateMergeResult`.
+ * # Safety
+ * Pointer must be a valid handle returned by this library.
+ */
+int32_t smc_yaml_template_merge_result_ok(SMCAlefHandle handle);
+
+/**
+ * Get the `diagnostics` field from a `YamlTemplateMergeResult`.
+ * A non-null returned pointer is owned by the caller.
+ * It must be freed with `smc_free_string`.
+ * # Safety
+ * Pointer must be a valid handle returned by this library.
+ */
+char *smc_yaml_template_merge_result_diagnostics(SMCAlefHandle handle);
+
+/**
+ * Number of elements in the `diagnostics` list. Returns 0 for `None` or an invalid handle.
+ * # Safety
+ * `handle` must be a valid handle returned by this library.
+ */
+uintptr_t smc_yaml_template_merge_result_diagnostics_len(SMCAlefHandle handle);
+
+/**
+ * Get one element of the `diagnostics` list as an owned `Diagnostic` handle.
+ *
+ * Returns 0 when `index` is out of range, the list is `None`, or `handle` is invalid. The
+ * returned handle must be freed with `smc_diagnostic_free`.
+ * # Safety
+ * `handle` must be a valid handle returned by this library.
+ */
+SMCAlefHandle smc_yaml_template_merge_result_diagnostics_get(SMCAlefHandle handle,
+                                                             uintptr_t index);
+
+/**
+ * Get the `output` field from a `YamlTemplateMergeResult`.
+ * A non-null returned pointer is owned by the caller.
+ * It must be freed with `smc_free_string`.
+ * # Safety
+ * Pointer must be a valid handle returned by this library.
+ */
+char *smc_yaml_template_merge_result_output(SMCAlefHandle handle);
+
+/**
+ * Get the `policies` field from a `YamlTemplateMergeResult`.
+ * A non-null returned pointer is owned by the caller.
+ * It must be freed with `smc_free_string`.
+ * # Safety
+ * Pointer must be a valid handle returned by this library.
+ */
+char *smc_yaml_template_merge_result_policies(SMCAlefHandle handle);
+
+/**
+ * Number of elements in the `policies` list. Returns 0 for `None` or an invalid handle.
+ * # Safety
+ * `handle` must be a valid handle returned by this library.
+ */
+uintptr_t smc_yaml_template_merge_result_policies_len(SMCAlefHandle handle);
+
+/**
+ * Get one element of the `policies` list as an owned `PolicyReference` handle.
+ *
+ * Returns 0 when `index` is out of range, the list is `None`, or `handle` is invalid. The
+ * returned handle must be freed with `smc_policy_reference_free`.
+ * # Safety
+ * `handle` must be a valid handle returned by this library.
+ */
+SMCAlefHandle smc_yaml_template_merge_result_policies_get(SMCAlefHandle handle,
+                                                          uintptr_t index);
+
+/**
  * Convert an integer to a `AlternativeState` variant. Returns -1 on invalid input.
  * # Safety
  * Caller must ensure all pointer arguments are valid or null.
@@ -13692,6 +13789,18 @@ SMCAlefHandle smc_merge_yaml_mapping(const char *requests,
 SMCAlefHandle smc_merge_yaml_mapping_controlled(const char *requests,
                                                 SMCAlefHandle limits,
                                                 SMCAlefHandle control);
+
+/**
+ * Directional YAML merge (template into destination) on yaml-merge's
+ * tree-sitter-language-pack backend. Unlike `merge_yaml_mapping`, it needs no
+ * host-registered parser, so hosts without one (Node) can merge YAML. Rust
+ * owns parsing, matching and rendering; the result is not recoded.
+ * \note SAFETY: Caller must ensure all pointer arguments are valid or null. Returned pointers must be
+ * freed with the appropriate free function.
+ */
+SMCAlefHandle smc_merge_yaml_template(const char *template_,
+                                      const char *destination,
+                                      SMCAlefHandle limits);
 
 /**
  * Does not load or probe parsers. A declared profile may be unavailable in a

@@ -28,7 +28,7 @@ if [[ -f "$dest/$lib" && -f "$stamp" && "$(cat "$stamp")" == "$commit" ]]; then
 fi
 
 src="${STRUCTUREDMERGE_CORE_SRC:-$root/tmp/core-src}"
-if [[ ! -d "$src/.git" ]]; then
+if [[ ! -e "$src/.git" ]]; then
   git clone --filter=blob:none --no-checkout https://github.com/structuredmerge/structuredmerge.git "$src"
 fi
 if ! git -C "$src" cat-file -e "$commit^{commit}" 2>/dev/null; then

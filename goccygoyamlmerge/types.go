@@ -109,7 +109,5 @@ func MergeYAML(templateSource string, destinationSource string, dialect yamlmerg
 		}
 	}
 
-	return yamlmerge.MergeYAMLWithParser(templateSource, destinationSource, dialect, func(source string, parseDialect yamlmerge.YAMLDialect) astmerge.ParseResult[yamlmerge.YAMLAnalysis] {
-		return ParseYAML(source, parseDialect)
-	})
+	return mergeYAMLTemplate(templateSource, destinationSource, dialect)
 }
