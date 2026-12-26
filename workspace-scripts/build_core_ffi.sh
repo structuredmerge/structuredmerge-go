@@ -41,7 +41,9 @@ fi
 worktree="$root/tmp/core-build"
 rm -rf "$worktree"
 mkdir -p "$worktree"
-git -C "$src" archive "$commit" | tar -x -C "$worktree"
+# -m: git archive stamps every file with the commit time. A pin older than the
+# last local build would look unchanged to cargo and link the previous sources.
+git -C "$src" archive "$commit" | tar -x -m -C "$worktree"
 
 target="${CARGO_TARGET_DIR:-$root/tmp/core-target}"
 (cd "$worktree" && CARGO_TARGET_DIR="$target" cargo build --locked --release -p structuredmerge-core-ffi &&
