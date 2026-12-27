@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
+	"github.com/structuredmerge/structuredmerge-go/internal/corebridge"
 	"github.com/structuredmerge/structuredmerge-go/treehaver"
 )
 
@@ -241,50 +242,6 @@ func MatchRustOwners(template RustAnalysis, destination RustAnalysis) RustOwnerM
 }
 
 func MergeRust(templateSource, destinationSource string, dialect RustDialect) astmerge.MergeResult[string] {
-	template := ParseRust(templateSource, dialect)
-	if !template.OK || template.Analysis == nil {
-		return astmerge.MergeResult[string]{OK: false, Diagnostics: template.Diagnostics}
-	}
-	destination := ParseRust(destinationSource, dialect)
-	if !destination.OK || destination.Analysis == nil {
-		diagnostics := make([]astmerge.Diagnostic, 0, len(destination.Diagnostics))
-		for _, diagnostic := range destination.Diagnostics {
-			if diagnostic.Category == astmerge.CategoryParseError {
-				diagnostic.Category = astmerge.CategoryDestinationParseError
-			}
-			diagnostics = append(diagnostics, diagnostic)
-		}
-		return astmerge.MergeResult[string]{OK: false, Diagnostics: diagnostics}
-	}
-
-	destinationDeclarationPaths := make(map[string]struct{}, len(destination.Analysis.Declarations))
-	declarationTexts := make([]string, 0, len(destination.Analysis.Declarations)+len(template.Analysis.Declarations))
-	for _, item := range destination.Analysis.Declarations {
-		destinationDeclarationPaths[item.Path] = struct{}{}
-		declarationTexts = append(declarationTexts, item.Text)
-	}
-	for _, item := range template.Analysis.Declarations {
-		if _, ok := destinationDeclarationPaths[item.Path]; !ok {
-			declarationTexts = append(declarationTexts, item.Text)
-		}
-	}
-
-	sections := make([]string, 0, 2)
-	if len(destination.Analysis.Imports) > 0 {
-		importTexts := make([]string, 0, len(destination.Analysis.Imports))
-		for _, item := range destination.Analysis.Imports {
-			importTexts = append(importTexts, item.Text)
-		}
-		sections = append(sections, strings.TrimSpace(strings.Join(importTexts, "")))
-	}
-	if len(declarationTexts) > 0 {
-		sections = append(sections, strings.TrimSpace(strings.Join(declarationTexts, "\n")))
-	}
-	output := strings.Join(sections, "\n\n") + "\n"
-	return astmerge.MergeResult[string]{
-		OK:          true,
-		Diagnostics: []astmerge.Diagnostic{},
-		Output:      &output,
-		Policies:    []astmerge.PolicyReference{destinationWinsArrayPolicy()},
-	}
+	profile := corebridge.Profile{ProviderID: "kernel.rust", ProfileID: "kernel.rust.owners.v1", Family: "rust"}
+	return corebridge.MergeTemplate(profile, string(dialect), "rust", templateSource, destinationSource, destinationWinsArrayPolicy())
 }

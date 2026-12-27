@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
+	"github.com/structuredmerge/structuredmerge-go/internal/corebridge"
 	"github.com/structuredmerge/structuredmerge-go/treehaver"
 )
 
@@ -468,50 +469,9 @@ func collectRubyDeclarationEntries(source string) []rubyDeclarationEntry {
 	return entries
 }
 
-func MergeRuby(templateSource string, destinationSource string, dialect RubyDialect) astmerge.MergeResult[string] {
-	template := ParseRuby(templateSource, dialect)
-	if !template.OK || template.Analysis == nil {
-		return astmerge.MergeResult[string]{OK: false, Diagnostics: template.Diagnostics, Policies: []astmerge.PolicyReference{}}
-	}
-
-	destination := ParseRuby(destinationSource, dialect)
-	if !destination.OK || destination.Analysis == nil {
-		diagnostics := make([]astmerge.Diagnostic, 0, len(destination.Diagnostics))
-		for _, diagnostic := range destination.Diagnostics {
-			if diagnostic.Category == astmerge.CategoryParseError {
-				diagnostic.Category = astmerge.CategoryDestinationParseError
-			}
-			diagnostics = append(diagnostics, diagnostic)
-		}
-		return astmerge.MergeResult[string]{OK: false, Diagnostics: diagnostics, Policies: []astmerge.PolicyReference{}}
-	}
-
-	requires := collectRubyRequireEntries(destination.Analysis.Source)
-	destinationDeclarations := collectRubyDeclarationEntries(destination.Analysis.Source)
-	templateDeclarations := collectRubyDeclarationEntries(template.Analysis.Source)
-	destinationPaths := make(map[string]struct{}, len(destinationDeclarations))
-	sections := make([]string, 0, len(requires)+len(destinationDeclarations)+len(templateDeclarations))
-	if len(requires) > 0 {
-		requireLines := make([]string, 0, len(requires))
-		for _, entry := range requires {
-			requireLines = append(requireLines, entry.Text)
-		}
-		sections = append(sections, strings.TrimSpace(strings.Join(requireLines, "\n")))
-	}
-	for _, entry := range destinationDeclarations {
-		destinationPaths[entry.Path] = struct{}{}
-		sections = append(sections, entry.Text)
-	}
-	for _, entry := range templateDeclarations {
-		if _, ok := destinationPaths[entry.Path]; ok {
-			continue
-		}
-		sections = append(sections, entry.Text)
-	}
-
-	output := strings.TrimSpace(strings.Join(sections, "\n\n")) + "\n"
-	policies := []astmerge.PolicyReference{destinationWinsArrayPolicy()}
-	return astmerge.MergeResult[string]{OK: true, Diagnostics: []astmerge.Diagnostic{}, Output: &output, Policies: policies}
+func MergeRuby(templateSource, destinationSource string, dialect RubyDialect) astmerge.MergeResult[string] {
+	profile := corebridge.Profile{ProviderID: "kernel.ruby", ProfileID: "kernel.ruby.statements.v1", Family: "ruby"}
+	return corebridge.MergeTemplate(profile, string(dialect), "ruby", templateSource, destinationSource, destinationWinsArrayPolicy())
 }
 
 func rubyExampleLinePrefix(line string) string {
