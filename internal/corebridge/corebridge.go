@@ -1,5 +1,3 @@
-//go:build smcore
-
 // Package corebridge executes typed StructuredMerge core operations through
 // the generated core binding and projects the results onto astmerge types.
 // It is the Go counterpart of Ruby's Ast::Merge::TypedCoreProvider: family

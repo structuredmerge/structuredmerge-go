@@ -122,9 +122,7 @@ func MergeGo(templateSource string, destinationSource string, dialect gomerge.Go
 		}
 	}
 
-	return gomerge.MergeGoWithParser(templateSource, destinationSource, dialect, func(source string, parseDialect gomerge.GoDialect) astmerge.ParseResult[gomerge.GoAnalysis] {
-		return ParseGo(source, parseDialect)
-	})
+	return gomerge.MergeGoWithBackend(templateSource, destinationSource, dialect, gomerge.BackendGoDST)
 }
 
 func ApplyEditProjection(request treehaver.EditProjectionExecutionRequest) treehaver.EditProjectionExecutionResult {
