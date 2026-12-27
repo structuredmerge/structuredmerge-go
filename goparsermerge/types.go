@@ -39,14 +39,6 @@ func unsupportedFeature(message string) astmerge.Diagnostic {
 	}
 }
 
-func parseError(message string) astmerge.Diagnostic {
-	return astmerge.Diagnostic{
-		Severity: astmerge.SeverityError,
-		Category: astmerge.CategoryParseError,
-		Message:  message,
-	}
-}
-
 func destinationWinsArrayPolicy() astmerge.PolicyReference {
 	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"}
 }
