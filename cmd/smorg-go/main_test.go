@@ -333,8 +333,9 @@ func TestMergeDriverReportIncludesTheCoreConflict(t *testing.T) {
 		t.Fatalf("missing canonical conflict: %+v", report.CoreResult.Conflicts)
 	}
 	conflict := report.CoreResult.Conflicts[0].Canonical
-	if conflict.Localization == nil || len(conflict.Localization.OutputRegions) == 0 {
-		t.Fatalf("missing conflict localization: %+v", conflict)
+	if len(conflict.Alternatives) != 3 || len(conflict.Alternatives[0].Regions) == 0 ||
+		conflict.Alternatives[0].Regions[0].Range == nil {
+		t.Fatalf("missing exact source alternatives: %+v", conflict)
 	}
 	if report.Profile["profile_id"] != "go.source" || report.Profile["language"] != "go" {
 		t.Fatalf("unexpected profile: %+v", report.Profile)
