@@ -13,6 +13,7 @@ import (
 
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
 	"github.com/structuredmerge/structuredmerge-go/astmergegit"
+	"github.com/structuredmerge/structuredmerge-go/core"
 )
 
 func writeTestFile(t *testing.T, dir string, name string, source string) string {
@@ -298,7 +299,7 @@ func TestMergeDriverFullFileFallbackWritesConflictMarkers(t *testing.T) {
 	}
 }
 
-func TestMergeDriverReportIncludesOwnedRegions(t *testing.T) {
+func TestMergeDriverReportIncludesTheCoreConflict(t *testing.T) {
 	dir := t.TempDir()
 	ancestor := writeTestFile(t, dir, "ancestor.go", "package main\n\nfunc value() string {\n\treturn \"base\"\n}\n\nfunc stable() {}\n")
 	current := writeTestFile(t, dir, "current.go", "package main\n\nfunc value() string {\n\treturn \"ours\"\n}\n\nfunc stable() {}\n")
@@ -316,8 +317,7 @@ func TestMergeDriverReportIncludesOwnedRegions(t *testing.T) {
 		t.Fatalf("read report: %v", err)
 	}
 	var report struct {
-		ChangeClassifications   []astmergegit.ChangeClassification        `json:"change_classifications"`
-		OwnedRegions            []astmergegit.OwnedRegionReport           `json:"owned_regions"`
+		CoreResult              *core.OperationResult                     `json:"core_result"`
 		RenderReport            astmergegit.Merge3RenderReport            `json:"render_report"`
 		Profile                 map[string]string                         `json:"profile"`
 		FormattingPreservation  *astmergegit.FormattingPreservationReport `json:"formatting_preservation"`
@@ -326,17 +326,15 @@ func TestMergeDriverReportIncludesOwnedRegions(t *testing.T) {
 	if err := json.Unmarshal(source, &report); err != nil {
 		t.Fatalf("parse report: %v", err)
 	}
-	if report.RenderReport.Strategy != "owned_region_conflict_markers" {
-		t.Fatalf("unexpected render report: %+v", report.RenderReport)
+	if report.RenderReport.Strategy != "core_walk" || report.CoreResult == nil {
+		t.Fatalf("missing core walk report: %+v", report.RenderReport)
 	}
-	expectedClassifications := []astmergegit.ChangeClassification{
-		{Path: "/decls/value", Ours: "edited", Theirs: "edited"},
+	if len(report.CoreResult.Conflicts) != 1 || report.CoreResult.Conflicts[0].Canonical == nil {
+		t.Fatalf("missing canonical conflict: %+v", report.CoreResult.Conflicts)
 	}
-	if !reflect.DeepEqual(report.ChangeClassifications, expectedClassifications) {
-		t.Fatalf("unexpected change classifications: got=%+v expected=%+v", report.ChangeClassifications, expectedClassifications)
-	}
-	if len(report.OwnedRegions) != 1 || report.OwnedRegions[0].OwnerPath != "/decls/value" {
-		t.Fatalf("unexpected owned regions: %+v", report.OwnedRegions)
+	conflict := report.CoreResult.Conflicts[0].Canonical
+	if conflict.Localization == nil || len(conflict.Localization.OutputRegions) == 0 {
+		t.Fatalf("missing conflict localization: %+v", conflict)
 	}
 	if report.Profile["profile_id"] != "go.source" || report.Profile["language"] != "go" {
 		t.Fatalf("unexpected profile: %+v", report.Profile)
@@ -381,7 +379,7 @@ func TestMergeDriverReportIncludesChangeClassifications(t *testing.T) {
 	}
 }
 
-func TestMergeDriverScopedFallbackUsesOwnedRegion(t *testing.T) {
+func TestMergeDriverReparsesCombinedIndependentGoEdits(t *testing.T) {
 	for _, fallbackMode := range []string{"line", "local"} {
 		t.Run(fallbackMode, func(t *testing.T) {
 			dir := t.TempDir()
@@ -413,21 +411,16 @@ func TestMergeDriverScopedFallbackUsesOwnedRegion(t *testing.T) {
 				t.Fatalf("read report: %v", err)
 			}
 			var report struct {
-				Fallbacks    []mergeDriverFallback           `json:"fallbacks"`
-				OwnedRegions []astmergegit.OwnedRegionReport `json:"owned_regions"`
-				RenderReport astmergegit.Merge3RenderReport  `json:"render_report"`
+				CoreResult   *core.OperationResult          `json:"core_result"`
+				RenderReport astmergegit.Merge3RenderReport `json:"render_report"`
 			}
 			if err := json.Unmarshal(source, &report); err != nil {
 				t.Fatalf("parse report: %v", err)
 			}
-			if len(report.Fallbacks) != 1 || report.Fallbacks[0].Mode != fallbackMode {
-				t.Fatalf("unexpected fallbacks: %+v", report.Fallbacks)
-			}
-			if report.RenderReport.Strategy != "local_fallback" {
-				t.Fatalf("unexpected render report: %+v", report.RenderReport)
-			}
-			if len(report.OwnedRegions) != 1 || report.OwnedRegions[0].OwnerPath != "/decls/value" {
-				t.Fatalf("unexpected owned regions: %+v", report.OwnedRegions)
+			if report.RenderReport.Strategy != "core_walk" || report.CoreResult == nil ||
+				report.CoreResult.Verification == nil || report.CoreResult.Verification.OutputReparsed == nil ||
+				!*report.CoreResult.Verification.OutputReparsed {
+				t.Fatalf("missing verified core walk report: %+v", report)
 			}
 		})
 	}

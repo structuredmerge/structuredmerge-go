@@ -20,14 +20,14 @@ func Merge3GoWithBackend(request Merge3Request, backend gomerge.GoBackend) Merge
 	if err != nil {
 		return coreGoFailure(request, err)
 	}
-	if request.RenderPolicy != "" && request.RenderPolicy != "source-preserving" {
+	if request.RenderPolicy != "" && request.RenderPolicy != "canonical" && request.RenderPolicy != "source-preserving" {
 		return coreGoFailure(request, fmt.Errorf("unsupported Go render policy %q", request.RenderPolicy))
 	}
 	if request.ConflictMarkerSize != 0 && request.ConflictMarkerSize != 7 {
 		return coreGoFailure(request, fmt.Errorf("unsupported custom Go conflict marker size %d", request.ConflictMarkerSize))
 	}
 	switch request.FallbackPolicy {
-	case "", "none", "line", "local":
+	case "", "none", "line", "local", "full-file":
 	default:
 		return coreGoFailure(request, fmt.Errorf("unsupported Go fallback policy %q", request.FallbackPolicy))
 	}
