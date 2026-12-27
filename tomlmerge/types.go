@@ -8,6 +8,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
+	"github.com/structuredmerge/structuredmerge-go/internal/corebridge"
 	"github.com/structuredmerge/structuredmerge-go/tomlmerge/internal/pigeontoml"
 	"github.com/structuredmerge/structuredmerge-go/treehaver"
 )
@@ -84,14 +85,6 @@ func parseError(message string) astmerge.Diagnostic {
 	return astmerge.Diagnostic{
 		Severity: astmerge.SeverityError,
 		Category: astmerge.CategoryParseError,
-		Message:  message,
-	}
-}
-
-func destinationParseError(message string) astmerge.Diagnostic {
-	return astmerge.Diagnostic{
-		Severity: astmerge.SeverityError,
-		Category: astmerge.CategoryDestinationParseError,
 		Message:  message,
 	}
 }
@@ -461,42 +454,6 @@ func MatchTOMLOwners(template TOMLAnalysis, destination TOMLAnalysis) TOMLOwnerM
 	}
 }
 
-func mergeTOMLTables(template map[string]any, destination map[string]any) map[string]any {
-	merged := make(map[string]any, len(template)+len(destination))
-	keys := make([]string, 0, len(template)+len(destination))
-	for key := range template {
-		keys = append(keys, key)
-	}
-	for key := range destination {
-		if !slices.Contains(keys, key) {
-			keys = append(keys, key)
-		}
-	}
-	slices.Sort(keys)
-
-	for _, key := range keys {
-		templateValue, inTemplate := template[key]
-		destinationValue, inDestination := destination[key]
-
-		switch {
-		case !inTemplate && inDestination:
-			merged[key] = destinationValue
-		case inTemplate && !inDestination:
-			merged[key] = templateValue
-		default:
-			templateTable, templateIsTable := templateValue.(map[string]any)
-			destinationTable, destinationIsTable := destinationValue.(map[string]any)
-			if templateIsTable && destinationIsTable {
-				merged[key] = mergeTOMLTables(templateTable, destinationTable)
-			} else {
-				merged[key] = destinationValue
-			}
-		}
-	}
-
-	return merged
-}
-
 func MergeTOMLWithParser(
 	templateSource string,
 	destinationSource string,
@@ -526,28 +483,7 @@ func MergeTOMLWithParser(
 		}
 	}
 
-	templateTable, err := parseTOMLTable(template.Analysis.NormalizedSource)
-	if err != nil {
-		return astmerge.MergeResult[string]{
-			OK:          false,
-			Diagnostics: []astmerge.Diagnostic{parseError(err.Error())},
-		}
-	}
-	destinationTable, err := parseTOMLTable(destination.Analysis.NormalizedSource)
-	if err != nil {
-		return astmerge.MergeResult[string]{
-			OK:          false,
-			Diagnostics: []astmerge.Diagnostic{destinationParseError(err.Error())},
-		}
-	}
-
-	output := canonicalTOML(mergeTOMLTables(templateTable, destinationTable))
-	return astmerge.MergeResult[string]{
-		OK:          true,
-		Diagnostics: []astmerge.Diagnostic{},
-		Output:      &output,
-		Policies:    []astmerge.PolicyReference{destinationWinsArrayPolicy()},
-	}
+	return MergeTOML(templateSource, destinationSource, dialect)
 }
 
 func MergeTOML(templateSource string, destinationSource string, dialect TOMLDialect) astmerge.MergeResult[string] {
@@ -563,7 +499,6 @@ func MergeTOMLWithBackend(templateSource string, destinationSource string, diale
 		}
 	}
 
-	return MergeTOMLWithParser(templateSource, destinationSource, dialect, func(source string, parseDialect TOMLDialect) astmerge.ParseResult[TOMLAnalysis] {
-		return ParseTOMLWithBackend(source, parseDialect, resolved)
-	})
+	profile := corebridge.Profile{ProviderID: "kernel.toml", ProfileID: "kernel.toml.document.v1", Family: "toml"}
+	return corebridge.MergeTemplate(profile, string(dialect), "toml", templateSource, destinationSource, destinationWinsArrayPolicy())
 }
