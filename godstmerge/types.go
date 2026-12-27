@@ -9,12 +9,12 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/dave/dst"
 	"github.com/dave/dst/decorator"
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
 	"github.com/structuredmerge/structuredmerge-go/gomerge"
+	"github.com/structuredmerge/structuredmerge-go/internal/goanalysis"
 	"github.com/structuredmerge/structuredmerge-go/treehaver"
 )
 
@@ -193,125 +193,17 @@ func ApplyEditProjection(request treehaver.EditProjectionExecutionRequest) treeh
 }
 
 func parseGoDST(source string) astmerge.ParseResult[gomerge.GoAnalysis] {
-	originalSource := source
-	offsetBytes := 0
-	if !strings.HasPrefix(strings.TrimSpace(source), "package ") {
-		prefix := "package main\n\n"
-		source = prefix + source
-		offsetBytes = len(prefix)
-	}
+	return goanalysis.Analyze(source, func(fset *token.FileSet, source string) (*ast.File, error) {
+		parser := decorator.NewDecorator(fset)
+		file, err := parser.ParseFile("input.go", source, goparser.ParseComments)
+		if err != nil {
+			return nil, err
+		}
 
-	fset := token.NewFileSet()
-	file, err := decorator.ParseFile(fset, "input.go", source, goparser.ParseComments)
-	if err != nil {
-		return astmerge.ParseResult[gomerge.GoAnalysis]{
-			OK:          false,
-			Diagnostics: []astmerge.Diagnostic{parseError(strings.ReplaceAll(err.Error(), "input.go:3:", "input.go:1:"))},
-		}
-	}
-
-	restoredFset, restoredFile, err := decorator.RestoreFile(file)
-	if err != nil {
-		return astmerge.ParseResult[gomerge.GoAnalysis]{
-			OK:          false,
-			Diagnostics: []astmerge.Diagnostic{parseError(err.Error())},
-		}
-	}
-
-	imports := make([]gomerge.GoModuleImport, 0, len(restoredFile.Imports))
-	for index, item := range restoredFile.Imports {
-		matchKey := strings.Trim(item.Path.Value, "\"")
-		start := restoredFset.Position(item.Pos()).Offset - offsetBytes
-		end := restoredFset.Position(item.End()).Offset - offsetBytes
-		if start < 0 || end > len(originalSource) || start > end {
-			return astmerge.ParseResult[gomerge.GoAnalysis]{
-				OK:          false,
-				Diagnostics: []astmerge.Diagnostic{unsupportedFeature("go-dst import span is outside source bounds")},
-			}
-		}
-		lineStart := strings.LastIndex(originalSource[:start], "\n")
-		if lineStart >= 0 {
-			lineStart++
-		} else {
-			lineStart = 0
-		}
-		imports = append(imports, gomerge.GoModuleImport{
-			Path:     "/imports/" + strconv.Itoa(index),
-			MatchKey: matchKey,
-			Text:     strings.TrimSpace(originalSource[lineStart:end]) + "\n",
-		})
-	}
-
-	declarations := make([]gomerge.GoModuleDeclaration, 0)
-	for _, decl := range restoredFile.Decls {
-		funcDecl, ok := decl.(*ast.FuncDecl)
-		if !ok || funcDecl.Name == nil {
-			continue
-		}
-		start := restoredFset.Position(funcDecl.Pos()).Offset - offsetBytes
-		end := restoredFset.Position(funcDecl.End()).Offset - offsetBytes
-		if start < 0 || end > len(originalSource) || start > end {
-			return astmerge.ParseResult[gomerge.GoAnalysis]{
-				OK:          false,
-				Diagnostics: []astmerge.Diagnostic{unsupportedFeature("go-dst declaration span is outside source bounds")},
-			}
-		}
-		lineStart := strings.LastIndex(originalSource[:start], "\n")
-		if lineStart >= 0 {
-			lineStart++
-		} else {
-			lineStart = 0
-		}
-		text := strings.TrimSpace(originalSource[lineStart:end]) + "\n"
-		if !hasBalancedBraces(text) {
-			return astmerge.ParseResult[gomerge.GoAnalysis]{
-				OK:          false,
-				Diagnostics: []astmerge.Diagnostic{unsupportedFeature("go-dst declaration span did not cover a balanced function body")},
-			}
-		}
-		declarations = append(declarations, gomerge.GoModuleDeclaration{
-			Path:     "/declarations/" + funcDecl.Name.Name,
-			MatchKey: funcDecl.Name.Name,
-			Text:     text,
-		})
-	}
-	slices.SortFunc(declarations, func(left, right gomerge.GoModuleDeclaration) int {
-		return strings.Compare(left.Path, right.Path)
+		// The AST recovered by printing a DST has offsets into the printed
+		// source. The decorator's original AST still refers to this input.
+		return parser.Ast.Nodes[file].(*ast.File), nil
 	})
-
-	owners := make([]gomerge.GoOwner, 0, len(imports)+len(declarations))
-	for _, item := range imports {
-		owners = append(owners, gomerge.GoOwner{Path: item.Path, OwnerKind: gomerge.OwnerImport, MatchKey: item.MatchKey})
-	}
-	for _, item := range declarations {
-		owners = append(owners, gomerge.GoOwner{Path: item.Path, OwnerKind: gomerge.OwnerDeclaration, MatchKey: item.MatchKey})
-	}
-
-	analysis := gomerge.GoAnalysis{
-		Dialect:      gomerge.DialectGo,
-		Source:       originalSource,
-		Owners:       owners,
-		Imports:      imports,
-		Declarations: declarations,
-	}
-	return astmerge.ParseResult[gomerge.GoAnalysis]{OK: true, Diagnostics: []astmerge.Diagnostic{}, Analysis: &analysis}
-}
-
-func hasBalancedBraces(source string) bool {
-	depth := 0
-	seen := false
-	for index := 0; index < len(source); index++ {
-		switch source[index] {
-		case '{':
-			depth++
-			seen = true
-		case '}':
-			if depth > 0 {
-				depth--
-			}
-		}
-	}
-	return seen && depth == 0
 }
 
 func applyGoDSTNodeOperation(source string, operation treehaver.EditProjectionOperationRequest) (string, error) {
