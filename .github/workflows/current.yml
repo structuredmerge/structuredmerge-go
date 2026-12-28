@@ -35,7 +35,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone --depth 1 https://github.com/structuredmerge/structuredmerge-fixtures ../fixtures
+          fixtures_revision="$(cat workspace-scripts/fixtures-revision)"
+          git clone --filter=blob:none --no-checkout https://github.com/structuredmerge/structuredmerge-fixtures ../fixtures
+          git -C ../fixtures fetch --depth 1 origin "$fixtures_revision"
+          git -C ../fixtures checkout --detach "$fixtures_revision"
       - name: Setup mise
         uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
       - name: Restore core FFI and grammar preparer built at the pinned commit

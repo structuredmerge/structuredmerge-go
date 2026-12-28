@@ -1,5 +1,3 @@
-//go:build smcore
-
 // Package gohost hosts Go's own parsers inside StructuredMerge core.
 //
 // Core owns Go analysis and merging. It reads a parse as tree-sitter-go
@@ -150,7 +148,7 @@ func newProjection(fset *token.FileSet, data []byte) *projection {
 		kind: "source_file", end: len(data), role: core.NodeRoleStructural, named: true}}
 }
 
-func (p *projection) offset(pos token.Pos) int { return p.fset.Position(pos).Offset }
+func (p *projection) offset(pos token.Pos) int { return p.fset.PositionFor(pos, false).Offset }
 
 func (p *projection) node(parent *item, kind string, start, end token.Pos) *item {
 	child := &item{kind: kind, start: p.offset(start), end: p.offset(end), role: core.NodeRoleStructural, named: true}
@@ -164,10 +162,9 @@ func (p *projection) named(parent *item, kind, field string, node ast.Node) *ite
 	return child
 }
 
-// paren reports a grouped declaration's opening parenthesis, which is how
-// core tells `type ( ... )` and `const ( ... )` from the single-spec forms.
-func (p *projection) paren(parent *item, pos token.Pos) {
-	child := p.node(parent, "(", pos, pos+1)
+// syntax reports an unnamed grammar token by its source range.
+func (p *projection) syntax(parent *item, kind string, pos token.Pos) {
+	child := p.node(parent, kind, pos, pos+token.Pos(len(kind)))
 	child.role, child.named = core.NodeRoleDelimiter, false
 }
 
@@ -188,6 +185,12 @@ func (p *projection) file(file *ast.File, decls []ast.Decl) {
 			for _, owner := range owners {
 				if owner.start <= start && end <= owner.end {
 					parent = owner
+					for _, child := range owner.children {
+						if child.kind == "import_spec_list" && child.start <= start && end <= child.end {
+							parent = child
+							break
+						}
+					}
 					break
 				}
 			}
@@ -207,9 +210,20 @@ func (p *projection) decl(decl ast.Decl) *item {
 		}
 		owner := p.named(p.root, "method_declaration", "", decl)
 		receiver := p.named(owner, "parameter_list", "receiver", decl.Recv)
-		if len(decl.Recv.List) > 0 {
-			if name := receiverType(decl.Recv.List[0].Type); name != nil {
-				p.named(receiver, "type_identifier", "", name)
+		for _, field := range decl.Recv.List {
+			parameter := p.named(receiver, "parameter_declaration", "", field)
+			if name := receiverType(field.Type); name != nil {
+				kind := "type_identifier"
+				switch field.Type.(type) {
+				case *ast.StarExpr:
+					kind = "pointer_type"
+				case *ast.IndexExpr, *ast.IndexListExpr:
+					kind = "generic_type"
+				}
+				typeNode := p.named(parameter, kind, "type", field.Type)
+				if kind != "type_identifier" {
+					p.named(typeNode, "type_identifier", "", name)
+				}
 			}
 		}
 		p.named(owner, "field_identifier", "name", decl.Name)
@@ -246,9 +260,12 @@ func (p *projection) genDecl(decl *ast.GenDecl) *item {
 	switch decl.Tok {
 	case token.IMPORT:
 		owner := p.named(p.root, "import_declaration", "", decl)
+		p.syntax(owner, "import", decl.TokPos)
 		parent := owner
 		if grouped {
 			parent = p.node(owner, "import_spec_list", decl.Lparen, decl.Rparen+1)
+			p.syntax(parent, "(", decl.Lparen)
+			p.syntax(parent, ")", decl.Rparen)
 		}
 		for _, spec := range decl.Specs {
 			spec := spec.(*ast.ImportSpec)
@@ -273,7 +290,7 @@ func (p *projection) genDecl(decl *ast.GenDecl) *item {
 	case token.TYPE:
 		owner := p.named(p.root, "type_declaration", "", decl)
 		if grouped {
-			p.paren(owner, decl.Lparen)
+			p.syntax(owner, "(", decl.Lparen)
 		}
 		for _, spec := range decl.Specs {
 			spec := spec.(*ast.TypeSpec)
@@ -287,7 +304,7 @@ func (p *projection) genDecl(decl *ast.GenDecl) *item {
 	case token.CONST:
 		owner := p.named(p.root, "const_declaration", "", decl)
 		if grouped {
-			p.paren(owner, decl.Lparen)
+			p.syntax(owner, "(", decl.Lparen)
 		}
 		for _, spec := range decl.Specs {
 			p.valueSpec(owner, "const_spec", spec.(*ast.ValueSpec))

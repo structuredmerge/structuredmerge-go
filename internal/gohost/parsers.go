@@ -1,5 +1,3 @@
-//go:build smcore
-
 package gohost
 
 import (

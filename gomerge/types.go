@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
+	"github.com/structuredmerge/structuredmerge-go/internal/corebridge"
 	"github.com/structuredmerge/structuredmerge-go/treehaver"
 )
 
@@ -16,6 +17,8 @@ type GoBackend string
 const (
 	DialectGo         GoDialect = "go"
 	BackendTreeSitter GoBackend = "kreuzberg-language-pack"
+	BackendGoParser   GoBackend = "go-parser"
+	BackendGoDST      GoBackend = "go-dst"
 )
 
 type GoOwnerKind string
@@ -301,88 +304,10 @@ func MergeGo(templateSource, destinationSource string, dialect GoDialect) astmer
 	return MergeGoWithBackend(templateSource, destinationSource, dialect, BackendTreeSitter)
 }
 
-func MergeGoWithParser(
-	templateSource string,
-	destinationSource string,
-	dialect GoDialect,
-	parser func(source string, dialect GoDialect) astmerge.ParseResult[GoAnalysis],
-) astmerge.MergeResult[string] {
-	template := parser(templateSource, dialect)
-	if !template.OK || template.Analysis == nil {
-		return astmerge.MergeResult[string]{OK: false, Diagnostics: template.Diagnostics}
-	}
-	destination := parser(destinationSource, dialect)
-	if !destination.OK || destination.Analysis == nil {
-		diagnostics := make([]astmerge.Diagnostic, 0, len(destination.Diagnostics))
-		for _, diagnostic := range destination.Diagnostics {
-			if diagnostic.Category == astmerge.CategoryParseError {
-				diagnostic.Category = astmerge.CategoryDestinationParseError
-			}
-			diagnostics = append(diagnostics, diagnostic)
-		}
-		return astmerge.MergeResult[string]{OK: false, Diagnostics: diagnostics}
-	}
-
-	destinationDeclarationPaths := make(map[string]struct{}, len(destination.Analysis.Declarations))
-	declarationTexts := make([]string, 0, len(destination.Analysis.Declarations)+len(template.Analysis.Declarations))
-	const utf8BOM = "\uFEFF"
-	for _, item := range destination.Analysis.Declarations {
-		destinationDeclarationPaths[item.Path] = struct{}{}
-		declarationTexts = append(declarationTexts, strings.TrimPrefix(item.Text, utf8BOM))
-	}
-	for _, item := range template.Analysis.Declarations {
-		if _, ok := destinationDeclarationPaths[item.Path]; !ok {
-			declarationTexts = append(declarationTexts, strings.TrimPrefix(item.Text, utf8BOM))
-		}
-	}
-
-	sections := make([]string, 0, 2)
-	importTexts := make([]string, 0, len(destination.Analysis.Imports)+len(template.Analysis.Imports))
-	seenImportPaths := make(map[string]struct{}, len(destination.Analysis.Imports))
-	for _, item := range destination.Analysis.Imports {
-		seenImportPaths[item.Path] = struct{}{}
-		importTexts = append(importTexts, strings.TrimPrefix(item.Text, utf8BOM))
-	}
-	for _, item := range template.Analysis.Imports {
-		if _, exists := seenImportPaths[item.Path]; exists {
-			continue
-		}
-		seenImportPaths[item.Path] = struct{}{}
-		importTexts = append(importTexts, strings.TrimPrefix(item.Text, utf8BOM))
-	}
-	if len(importTexts) > 0 {
-		sections = append(sections, strings.TrimSpace(strings.Join(importTexts, "")))
-	}
-	if len(declarationTexts) > 0 {
-		sections = append(sections, strings.TrimSpace(strings.Join(declarationTexts, "\n")))
-	}
-	output := strings.Join(sections, "\n\n") + "\n"
-	if strings.HasPrefix(destination.Analysis.Source, utf8BOM) {
-		output = utf8BOM + output
-	}
-	return astmerge.MergeResult[string]{
-		OK:          true,
-		Diagnostics: []astmerge.Diagnostic{},
-		Output:      &output,
-		Policies:    []astmerge.PolicyReference{destinationWinsArrayPolicy()},
-	}
-}
-
 func MergeGoWithBackend(templateSource, destinationSource string, dialect GoDialect, backend GoBackend) astmerge.MergeResult[string] {
-	resolved := resolveBackend(backend)
-	if resolved != BackendTreeSitter {
-		return astmerge.MergeResult[string]{
-			OK: false,
-			Diagnostics: []astmerge.Diagnostic{
-				{
-					Severity: astmerge.SeverityError,
-					Category: astmerge.CategoryUnsupportedFeature,
-					Message:  fmt.Sprintf("Unsupported Go backend %s.", resolved),
-				},
-			},
-		}
+	result := corebridge.MergeGoTemplate(templateSource, destinationSource, string(dialect), string(resolveBackend(backend)))
+	if result.OK {
+		result.Policies = []astmerge.PolicyReference{destinationWinsArrayPolicy()}
 	}
-	return MergeGoWithParser(templateSource, destinationSource, dialect, func(source string, parseDialect GoDialect) astmerge.ParseResult[GoAnalysis] {
-		return ParseGoWithBackend(source, parseDialect, resolved)
-	})
+	return result
 }

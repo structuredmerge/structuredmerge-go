@@ -140,8 +140,8 @@ const everyOwnerKind = "// Package demo exercises every owner kind.\n" +
 func TestHostedParsersMatchTreeSitterOnEveryOwnerKind(t *testing.T) {
 	sources := map[core.SourceRole]string{core.SourceRoleSource: everyOwnerKind}
 	want := run(t, "", corebridge.AnalyzePolicy(), sources)
-	if owners, _ := want.Analysis.([]map[string]any); len(owners) != 14 {
-		t.Fatalf("tree-sitter analysis found %d owners, want 14", len(owners))
+	if owners, _ := want.Analysis.([]map[string]any); len(owners) != 19 {
+		t.Fatalf("tree-sitter analysis found %d owners, want 19", len(owners))
 	}
 	for name, backend := range hosts(t) {
 		if got := run(t, backend, corebridge.AnalyzePolicy(), sources); !reflect.DeepEqual(got, want) {
