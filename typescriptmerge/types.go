@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
+	"github.com/structuredmerge/structuredmerge-go/internal/corebridge"
 	"github.com/structuredmerge/structuredmerge-go/treehaver"
 )
 
@@ -14,6 +15,7 @@ type TypeScriptBackend string
 
 const (
 	DialectTypeScript TypeScriptDialect = "typescript"
+	DialectTSX        TypeScriptDialect = "tsx"
 	BackendTreeSitter TypeScriptBackend = "kreuzberg-language-pack"
 )
 
@@ -85,7 +87,7 @@ func destinationWinsArrayPolicy() astmerge.PolicyReference {
 func TypeScriptFeatureProfileInfo() TypeScriptFeatureProfile {
 	return TypeScriptFeatureProfile{
 		Family:            "typescript",
-		SupportedDialects: []TypeScriptDialect{DialectTypeScript},
+		SupportedDialects: []TypeScriptDialect{DialectTypeScript, DialectTSX},
 		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
 	}
 }
@@ -105,7 +107,7 @@ func TypeScriptPlanContext(backend TypeScriptBackend) astmerge.ConformanceFamily
 	return astmerge.ConformanceFamilyPlanContext{
 		FamilyProfile: astmerge.FamilyFeatureProfile{
 			Family:            TypeScriptFeatureProfileInfo().Family,
-			SupportedDialects: []string{string(DialectTypeScript)},
+			SupportedDialects: []string{string(DialectTypeScript), string(DialectTSX)},
 			SupportedPolicies: TypeScriptFeatureProfileInfo().SupportedPolicies,
 		},
 		FeatureProfile: &astmerge.ConformanceFeatureProfileView{
@@ -127,12 +129,12 @@ func resolveBackend(backend TypeScriptBackend) TypeScriptBackend {
 	return backend
 }
 
-func parseRequest(source string) treehaver.ParserRequest {
-	return treehaver.ParserRequest{Source: source, Language: "typescript", Dialect: "typescript"}
+func parseRequest(source string, dialect TypeScriptDialect) treehaver.ParserRequest {
+	return treehaver.ParserRequest{Source: source, Language: string(dialect), Dialect: string(dialect)}
 }
 
-func processRequest(source string) treehaver.ProcessRequest {
-	return treehaver.ProcessRequest{Source: source, Language: "typescript"}
+func processRequest(source string, dialect TypeScriptDialect) treehaver.ProcessRequest {
+	return treehaver.ProcessRequest{Source: source, Language: string(dialect)}
 }
 
 func sliceSpan(source string, span treehaver.ProcessSpan) string {
@@ -149,11 +151,11 @@ func lineAnchoredSpan(source string, span treehaver.ProcessSpan) string {
 	return strings.TrimSpace(source[lineStart:span.EndByte])
 }
 
-func ParseTypeScript(source string, _dialect TypeScriptDialect) astmerge.ParseResult[TypeScriptAnalysis] {
-	return ParseTypeScriptWithBackend(source, DialectTypeScript, BackendTreeSitter)
+func ParseTypeScript(source string, dialect TypeScriptDialect) astmerge.ParseResult[TypeScriptAnalysis] {
+	return ParseTypeScriptWithBackend(source, dialect, BackendTreeSitter)
 }
 
-func ParseTypeScriptWithBackend(source string, _dialect TypeScriptDialect, backend TypeScriptBackend) astmerge.ParseResult[TypeScriptAnalysis] {
+func ParseTypeScriptWithBackend(source string, dialect TypeScriptDialect, backend TypeScriptBackend) astmerge.ParseResult[TypeScriptAnalysis] {
 	resolved := resolveBackend(backend)
 	if resolved != BackendTreeSitter {
 		return astmerge.ParseResult[TypeScriptAnalysis]{
@@ -168,12 +170,12 @@ func ParseTypeScriptWithBackend(source string, _dialect TypeScriptDialect, backe
 		}
 	}
 
-	parsed := treehaver.ParseWithLanguagePack(parseRequest(source))
+	parsed := treehaver.ParseWithLanguagePack(parseRequest(source, dialect))
 	if !parsed.OK {
 		return astmerge.ParseResult[TypeScriptAnalysis]{OK: false, Diagnostics: astmerge.DiagnosticsFromTreeHaver(parsed.Diagnostics)}
 	}
 
-	processed := treehaver.ProcessWithLanguagePack(processRequest(source))
+	processed := treehaver.ProcessWithLanguagePack(processRequest(source, dialect))
 	if !processed.OK || processed.Analysis == nil {
 		return astmerge.ParseResult[TypeScriptAnalysis]{OK: false, Diagnostics: astmerge.DiagnosticsFromTreeHaver(processed.Diagnostics)}
 	}
@@ -214,7 +216,7 @@ func ParseTypeScriptWithBackend(source string, _dialect TypeScriptDialect, backe
 	}
 
 	analysis := TypeScriptAnalysis{
-		Dialect:      DialectTypeScript,
+		Dialect:      dialect,
 		Source:       source,
 		Owners:       owners,
 		Imports:      imports,
@@ -253,50 +255,6 @@ func MatchTypeScriptOwners(template TypeScriptAnalysis, destination TypeScriptAn
 }
 
 func MergeTypeScript(templateSource, destinationSource string, dialect TypeScriptDialect) astmerge.MergeResult[string] {
-	template := ParseTypeScript(templateSource, dialect)
-	if !template.OK || template.Analysis == nil {
-		return astmerge.MergeResult[string]{OK: false, Diagnostics: template.Diagnostics}
-	}
-	destination := ParseTypeScript(destinationSource, dialect)
-	if !destination.OK || destination.Analysis == nil {
-		diagnostics := make([]astmerge.Diagnostic, 0, len(destination.Diagnostics))
-		for _, diagnostic := range destination.Diagnostics {
-			if diagnostic.Category == astmerge.CategoryParseError {
-				diagnostic.Category = astmerge.CategoryDestinationParseError
-			}
-			diagnostics = append(diagnostics, diagnostic)
-		}
-		return astmerge.MergeResult[string]{OK: false, Diagnostics: diagnostics}
-	}
-
-	destinationDeclarationPaths := make(map[string]struct{}, len(destination.Analysis.Declarations))
-	declarationTexts := make([]string, 0, len(destination.Analysis.Declarations)+len(template.Analysis.Declarations))
-	for _, item := range destination.Analysis.Declarations {
-		destinationDeclarationPaths[item.Path] = struct{}{}
-		declarationTexts = append(declarationTexts, item.Text)
-	}
-	for _, item := range template.Analysis.Declarations {
-		if _, ok := destinationDeclarationPaths[item.Path]; !ok {
-			declarationTexts = append(declarationTexts, item.Text)
-		}
-	}
-
-	sections := make([]string, 0, 2)
-	if len(destination.Analysis.Imports) > 0 {
-		importTexts := make([]string, 0, len(destination.Analysis.Imports))
-		for _, item := range destination.Analysis.Imports {
-			importTexts = append(importTexts, item.Text)
-		}
-		sections = append(sections, strings.TrimSpace(strings.Join(importTexts, "")))
-	}
-	if len(declarationTexts) > 0 {
-		sections = append(sections, strings.TrimSpace(strings.Join(declarationTexts, "\n")))
-	}
-	output := strings.Join(sections, "\n\n") + "\n"
-	return astmerge.MergeResult[string]{
-		OK:          true,
-		Diagnostics: []astmerge.Diagnostic{},
-		Output:      &output,
-		Policies:    []astmerge.PolicyReference{destinationWinsArrayPolicy()},
-	}
+	profile := corebridge.Profile{ProviderID: "kernel.typescript", ProfileID: "kernel.typescript.owners.v1", Family: "typescript"}
+	return corebridge.MergeTemplate(profile, string(dialect), string(dialect), templateSource, destinationSource, destinationWinsArrayPolicy())
 }
