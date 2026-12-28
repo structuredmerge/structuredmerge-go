@@ -48,7 +48,7 @@ func TestMergeTOML(t *testing.T) {
 	if !result.OK || result.Output == nil {
 		t.Fatalf("expected merge success: %+v", result)
 	}
-	expected := "title = \"Structured Merge\"\n\n[package]\nname = \"structuredmerge\"\ntags = [\"destination\"]\nversion = \"0.2.0\"\n\n[package.meta]\nauthors = [\"pb\"]\nenabled = false\nrelease = true\n"
+	expected := "title = \"Structured Merge\"\n\n[package]\nname = \"structuredmerge\"\ntags = [\"destination\"]\nversion = \"0.2.0\"\n\n[package.meta]\nenabled = false\nauthors = [\"pb\"]\nrelease = true\n"
 	if *result.Output != expected {
 		t.Fatalf("unexpected output:\n%s", *result.Output)
 	}
