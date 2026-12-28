@@ -12,6 +12,7 @@ import (
 
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
 	"github.com/structuredmerge/structuredmerge-go/astmergegit"
+	"github.com/structuredmerge/structuredmerge-go/core"
 	"github.com/structuredmerge/structuredmerge-go/jsonmerge"
 	"github.com/structuredmerge/structuredmerge-go/plainmerge"
 )
@@ -65,6 +66,7 @@ type conflictRegion struct {
 }
 
 type mergeDriverResult struct {
+	CoreResult                 *core.OperationResult
 	OK                         bool
 	Diagnostics                []astmerge.Diagnostic
 	Output                     *string
@@ -80,6 +82,7 @@ type mergeDriverResult struct {
 }
 
 type mergeDriverMachineReport struct {
+	CoreResult                 *core.OperationResult                         `json:"core_result,omitempty"`
 	Command                    string                                        `json:"command"`
 	PathName                   string                                        `json:"path_name"`
 	OK                         bool                                          `json:"ok"`
@@ -252,6 +255,7 @@ func writeMergeDriverMachineReport(reportPath string, pathName string, ok bool, 
 		result.ChangeClassifications = []astmergegit.ChangeClassification{}
 	}
 	report := mergeDriverMachineReport{
+		CoreResult:                 result.CoreResult,
 		Command:                    "merge-driver",
 		PathName:                   pathName,
 		OK:                         ok,
@@ -678,54 +682,24 @@ func mergeResult(result astmerge.MergeResult[string]) mergeDriverResult {
 }
 
 func merge3Result(result astmergegit.Merge3Response) mergeDriverResult {
-	fallbacks := merge3Fallbacks(result.Fallbacks)
-	formattingPreservation := result.FormattingPreservation
-	secondaryFormattingMetrics := result.SecondaryFormattingMetrics
-	defaultDriverEvaluation := result.DefaultDriverEvaluation
-	if result.OK && result.MergedSource != nil {
-		return mergeDriverResult{
-			OK:                         true,
-			Diagnostics:                result.Diagnostics,
-			Output:                     result.MergedSource,
-			Fallbacks:                  fallbacks,
-			ChangeClassifications:      result.ChangeClassifications,
-			OwnedRegions:               result.OwnedRegions,
-			RenderReport:               &result.RenderReport,
-			Profile:                    result.Profile,
-			ReparseAfterRender:         result.ReparseAfterRender,
-			FormattingPreservation:     &formattingPreservation,
-			SecondaryFormattingMetrics: &secondaryFormattingMetrics,
-			DefaultDriverEvaluation:    &defaultDriverEvaluation,
-		}
-	}
-	if !result.OK && result.ConflictedSource != nil {
-		return mergeDriverResult{
-			OK:                         false,
-			Diagnostics:                result.Diagnostics,
-			Output:                     result.ConflictedSource,
-			Fallbacks:                  fallbacks,
-			ChangeClassifications:      result.ChangeClassifications,
-			OwnedRegions:               result.OwnedRegions,
-			RenderReport:               &result.RenderReport,
-			Profile:                    result.Profile,
-			ReparseAfterRender:         result.ReparseAfterRender,
-			FormattingPreservation:     &formattingPreservation,
-			SecondaryFormattingMetrics: &secondaryFormattingMetrics,
-			DefaultDriverEvaluation:    &defaultDriverEvaluation,
-		}
+	output := result.ConflictedSource
+	if result.OK {
+		output = result.MergedSource
 	}
 	return mergeDriverResult{
-		OK:                         false,
+		CoreResult:                 result.CoreResult,
+		OK:                         result.OK && result.MergedSource != nil,
 		Diagnostics:                result.Diagnostics,
-		Fallbacks:                  fallbacks,
+		Output:                     output,
+		Fallbacks:                  merge3Fallbacks(result.Fallbacks),
 		ChangeClassifications:      result.ChangeClassifications,
 		OwnedRegions:               result.OwnedRegions,
 		RenderReport:               &result.RenderReport,
 		Profile:                    result.Profile,
 		ReparseAfterRender:         result.ReparseAfterRender,
-		FormattingPreservation:     &formattingPreservation,
-		SecondaryFormattingMetrics: &secondaryFormattingMetrics,
-		DefaultDriverEvaluation:    &defaultDriverEvaluation,
+		FormattingPreservation:     &result.FormattingPreservation,
+		SecondaryFormattingMetrics: &result.SecondaryFormattingMetrics,
+		DefaultDriverEvaluation:    &result.DefaultDriverEvaluation,
 	}
 }
 

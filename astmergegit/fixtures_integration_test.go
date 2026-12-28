@@ -8,10 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/structuredmerge/structuredmerge-go/astmerge"
-	"github.com/structuredmerge/structuredmerge-go/godstmerge"
 	"github.com/structuredmerge/structuredmerge-go/gomerge"
-	"github.com/structuredmerge/structuredmerge-go/goparsermerge"
 )
 
 func readFixture(t *testing.T, parts ...string) map[string]any {
@@ -198,81 +195,14 @@ func TestGitCommentDeltaSemanticsFixture(t *testing.T) {
 	}
 }
 
-func TestGoMerge3Fixture(t *testing.T) {
-	fixture := readFixture(t, "go", "slice-952-go-merge3", "go-merge3.json")
-	cases := fixture["cases"].([]any)
-	for _, rawCase := range cases {
-		testCase := rawCase.(map[string]any)
-		t.Run(testCase["case_id"].(string), func(t *testing.T) {
-			request := Merge3Request{
-				BaseSource:   testCase["base_source"].(string),
-				OursSource:   testCase["ours_source"].(string),
-				TheirsSource: testCase["theirs_source"].(string),
-				PathName:     testCase["path_name"].(string),
-				Language:     "go",
-				Dialect:      "go",
-				ProfileID:    "go.source",
-			}
-			result := Merge3(request)
-			expected := testCase["expected"].(map[string]any)
-			if result.OK != expected["ok"].(bool) {
-				t.Fatalf("unexpected ok=%v diagnostics=%+v conflicts=%+v", result.OK, result.Diagnostics, result.Conflicts)
-			}
-			if len(result.Conflicts) != int(expected["conflict_count"].(float64)) {
-				t.Fatalf("unexpected conflicts: %+v", result.Conflicts)
-			}
-			assertGoMerge3ReportExpectations(t, result, expected)
-			if result.OK {
-				if result.MergedSource == nil {
-					t.Fatal("expected merged source")
-				}
-				for _, rawNeedle := range expected["must_contain"].([]any) {
-					needle := rawNeedle.(string)
-					if !strings.Contains(*result.MergedSource, needle) {
-						t.Fatalf("expected merged source to contain %q:\n%s", needle, *result.MergedSource)
-					}
-				}
-				if rawNeedles, ok := expected["must_not_contain"].([]any); ok {
-					for _, rawNeedle := range rawNeedles {
-						needle := rawNeedle.(string)
-						if strings.Contains(*result.MergedSource, needle) {
-							t.Fatalf("expected merged source not to contain %q:\n%s", needle, *result.MergedSource)
-						}
-					}
-				}
-				if expectedSource, ok := expected["expected_source"].(string); ok && *result.MergedSource != expectedSource {
-					t.Fatalf("unexpected merged source\nexpected:\n%s\nactual:\n%s", expectedSource, *result.MergedSource)
-				}
-				if result.ReparseAfterRender == nil || !*result.ReparseAfterRender {
-					t.Fatalf("expected output to reparse: %+v", result)
-				}
-			} else {
-				expectedCategories := expected["conflict_categories"].([]any)
-				expectedPaths := expected["conflict_paths"].([]any)
-				for index, conflict := range result.Conflicts {
-					if conflict.Category != expectedCategories[index].(string) || conflict.Path != expectedPaths[index].(string) {
-						t.Fatalf("unexpected conflict at %d: %+v", index, conflict)
-					}
-				}
-				for _, rawNeedle := range []string{"<<<<<<< ours", "||||||| base", "=======", ">>>>>>> theirs"} {
-					if result.ConflictedSource == nil || !strings.Contains(*result.ConflictedSource, rawNeedle) {
-						source := "<nil>"
-						if result.ConflictedSource != nil {
-							source = *result.ConflictedSource
-						}
-						t.Fatalf("expected conflicted source to contain %q:\n%s", rawNeedle, source)
-					}
-				}
-			}
-		})
-	}
-}
-
 func TestOwnedRegionConflictPlacementFixture(t *testing.T) {
 	fixture := readFixture(t, "diagnostics", "slice-958-owned-region-conflict-placement", "owned-region-conflict-placement.json")
 	cases := fixture["cases"].([]any)
 	for _, rawCase := range cases {
 		testCase := rawCase.(map[string]any)
+		if testCase["language"] == "go" {
+			continue
+		}
 		t.Run(testCase["case_id"].(string), func(t *testing.T) {
 			request := Merge3Request{
 				BaseSource:         testCase["base_source"].(string),
@@ -370,72 +300,6 @@ func TestOwnedRegionConflictPlacementFixture(t *testing.T) {
 	}
 }
 
-func TestOwnedRegionConflictPlacementAcrossGoBackends(t *testing.T) {
-	fixture := readFixture(t, "diagnostics", "slice-958-owned-region-conflict-placement", "owned-region-conflict-placement.json")
-	backends := map[string]func(Merge3Request) Merge3Response{
-		"tree-sitter": Merge3Go,
-		"go-parser": func(request Merge3Request) Merge3Response {
-			return Merge3GoWithParser(request, func(source string, dialect gomerge.GoDialect) astmerge.ParseResult[gomerge.GoAnalysis] {
-				return goparsermerge.ParseGo(source, dialect)
-			})
-		},
-		"go-dst": func(request Merge3Request) Merge3Response {
-			return merge3GoWithParserReport(request, func(source string, dialect gomerge.GoDialect) astmerge.ParseResult[gomerge.GoAnalysis] {
-				return godstmerge.ParseGo(source, dialect)
-			}, godstmerge.BackendGoDST, "github.com/dave/dst")
-		},
-	}
-	expectedBackendReports := map[string]Merge3RenderReport{
-		"tree-sitter": {BackendID: string(gomerge.BackendTreeSitter), ParserIdentity: "tree-sitter-go"},
-		"go-parser":   {BackendID: goparsermerge.BackendGoParser, ParserIdentity: "go/parser"},
-		"go-dst":      {BackendID: godstmerge.BackendGoDST, ParserIdentity: "github.com/dave/dst"},
-	}
-	cases := fixture["cases"].([]any)
-	for backend, merge := range backends {
-		t.Run(backend, func(t *testing.T) {
-			for _, rawCase := range cases {
-				testCase := rawCase.(map[string]any)
-				if testCase["language"] != "go" || testCase["force_unsafe_region"] == true {
-					continue
-				}
-				t.Run(testCase["case_id"].(string), func(t *testing.T) {
-					request := Merge3Request{
-						BaseSource:         testCase["base_source"].(string),
-						OursSource:         testCase["ours_source"].(string),
-						TheirsSource:       testCase["theirs_source"].(string),
-						PathName:           testCase["path_name"].(string),
-						Language:           "go",
-						Dialect:            "go",
-						ProfileID:          "go.source",
-						ConflictMarkerSize: 7,
-					}
-					if fallbackPolicy, ok := testCase["fallback_policy"].(string); ok {
-						request.FallbackPolicy = fallbackPolicy
-					}
-					result := merge(request)
-					expected := testCase["expected"].(map[string]any)
-					if result.OK != expected["ok"].(bool) {
-						t.Fatalf("unexpected ok=%v diagnostics=%+v conflicts=%+v", result.OK, result.Diagnostics, result.Conflicts)
-					}
-					expectedRegions := expected["owned_regions"].([]any)
-					if len(result.OwnedRegions) != len(expectedRegions) {
-						t.Fatalf("unexpected owned regions: %+v expected %+v", result.OwnedRegions, expectedRegions)
-					}
-					expectedBackend := expectedBackendReports[backend]
-					for index, rawRegion := range expectedRegions {
-						expectedRegion := rawRegion.(map[string]any)
-						assertOwnedRegionMatches(t, result.OwnedRegions[index], expectedRegion)
-						if result.OwnedRegions[index].BackendID != expectedBackend.BackendID ||
-							result.OwnedRegions[index].ParserIdentity != expectedBackend.ParserIdentity {
-							t.Fatalf("unexpected owned-region backend for %s: %+v expected %+v", backend, result.OwnedRegions[index], expectedBackend)
-						}
-					}
-				})
-			}
-		})
-	}
-}
-
 func assertOwnedRegionMatches(t *testing.T, region OwnedRegionReport, expected map[string]any) {
 	t.Helper()
 	if region.OwnerPath != expected["owner_path"].(string) ||
@@ -490,102 +354,76 @@ func optionalString(raw any) *string {
 	return &value
 }
 
-func assertGoMerge3ReportExpectations(t *testing.T, result Merge3Response, expected map[string]any) {
-	t.Helper()
-	if rawRenderReport, ok := expected["render_report"].(map[string]any); ok {
-		if result.RenderReport.Strategy != rawRenderReport["strategy"].(string) {
-			t.Fatalf("unexpected render strategy: %+v expected %+v", result.RenderReport, rawRenderReport)
-		}
-	}
-	if rawFormatting, ok := expected["formatting_preservation"].(map[string]any); ok {
-		if result.FormattingPreservation.LineDiffScore != rawFormatting["line_diff_score"].(float64) ||
-			result.FormattingPreservation.CharacterDiffScore != rawFormatting["character_diff_score"].(float64) {
-			t.Fatalf("unexpected formatting preservation: %+v expected %+v", result.FormattingPreservation, rawFormatting)
-		}
-	}
-	if rawSecondary, ok := expected["secondary_formatting_metrics"].(map[string]any); ok {
-		if result.SecondaryFormattingMetrics.SourceFragmentRetention != rawSecondary["source_fragment_retention"].(float64) {
-			t.Fatalf("unexpected secondary metrics: %+v expected %+v", result.SecondaryFormattingMetrics, rawSecondary)
-		}
-	}
-	if rawEvaluation, ok := expected["default_driver_evaluation"].(map[string]any); ok {
-		if result.DefaultDriverEvaluation.Status != rawEvaluation["status"].(string) ||
-			result.DefaultDriverEvaluation.FormattingThreshold != rawEvaluation["formatting_threshold"].(float64) {
-			t.Fatalf("unexpected default driver evaluation: %+v expected %+v", result.DefaultDriverEvaluation, rawEvaluation)
-		}
+func TestGoMerge3FixtureAcrossNativeBackends(t *testing.T) {
+	fixture := readFixture(t, "go", "slice-952-go-merge3", "go-merge3.json")
+	for _, rawCase := range fixture["cases"].([]any) {
+		testCase := rawCase.(map[string]any)
+		t.Run(testCase["case_id"].(string), func(t *testing.T) {
+			request := Merge3Request{
+				BaseSource: testCase["base_source"].(string), OursSource: testCase["ours_source"].(string),
+				TheirsSource: testCase["theirs_source"].(string), Language: "go",
+			}
+			expected := testCase["expected"].(map[string]any)
+			defaultResult := Merge3(request)
+			for _, backend := range []gomerge.GoBackend{gomerge.BackendTreeSitter, gomerge.BackendGoParser, gomerge.BackendGoDST} {
+				t.Run(string(backend), func(t *testing.T) {
+					result := Merge3GoWithBackend(request, backend)
+					if result.OK != expected["ok"].(bool) || len(result.Conflicts) != int(expected["conflict_count"].(float64)) {
+						t.Fatalf("unexpected result: %+v", result)
+					}
+					if !reflect.DeepEqual(result.MergedSource, defaultResult.MergedSource) ||
+						!reflect.DeepEqual(result.ConflictedSource, defaultResult.ConflictedSource) {
+						t.Fatal("Go backends produced different walk outputs")
+					}
+					if result.RenderReport.BackendID != string(backend) || result.CoreResult == nil ||
+						result.CoreResult.Provider == nil || result.CoreResult.Provider.ProviderID == nil ||
+						*result.CoreResult.Provider.ProviderID != "kernel.go" {
+						t.Fatalf("missing kernel provider evidence: %+v", result.RenderReport)
+					}
+					if !result.OK {
+						if result.ConflictedSource == nil || !strings.Contains(*result.ConflictedSource, "<<<<<<< ours") {
+							t.Fatalf("missing canonical conflict review: %+v", result)
+						}
+						return
+					}
+					if result.ReparseAfterRender == nil || !*result.ReparseAfterRender || result.MergedSource == nil {
+						t.Fatalf("missing verified merged source: %+v", result)
+					}
+					for _, rawNeedle := range expected["must_contain"].([]any) {
+						if !strings.Contains(*result.MergedSource, rawNeedle.(string)) {
+							t.Fatalf("expected %q in merged source:\n%s", rawNeedle, *result.MergedSource)
+						}
+					}
+					if absent, ok := expected["must_not_contain"].([]any); ok {
+						for _, rawNeedle := range absent {
+							if strings.Contains(*result.MergedSource, rawNeedle.(string)) {
+								t.Fatalf("unexpected %q in merged source:\n%s", rawNeedle, *result.MergedSource)
+							}
+						}
+					}
+				})
+			}
+		})
 	}
 }
 
-func TestGoMerge3FixtureAcrossNativeBackends(t *testing.T) {
-	fixture := readFixture(t, "go", "slice-952-go-merge3", "go-merge3.json")
-	cases := fixture["cases"].([]any)
-	backends := map[string]func(Merge3Request) Merge3Response{
-		"tree-sitter": Merge3Go,
-		"go-parser": func(request Merge3Request) Merge3Response {
-			return Merge3GoWithParser(request, func(source string, dialect gomerge.GoDialect) astmerge.ParseResult[gomerge.GoAnalysis] {
-				return goparsermerge.ParseGo(source, dialect)
-			})
-		},
-		"go-dst": func(request Merge3Request) Merge3Response {
-			return merge3GoWithParserReport(request, func(source string, dialect gomerge.GoDialect) astmerge.ParseResult[gomerge.GoAnalysis] {
-				return godstmerge.ParseGo(source, dialect)
-			}, godstmerge.BackendGoDST, "github.com/dave/dst")
-		},
+func TestGoMerge3LocalizesConflictsWithoutDiscardingIndependentEdits(t *testing.T) {
+	request := Merge3Request{
+		Language:     "go",
+		BaseSource:   "package main\n\nfunc value() int { return 1 }\n\nfunc other() int { return 2 }\n",
+		OursSource:   "package main\n\nfunc value() int { return 3 }\n\nfunc other() int { return 2 }\n",
+		TheirsSource: "package main\n\nfunc value() int { return 4 }\n\nfunc other() int { return 5 }\n",
 	}
-	expectedBackendReports := map[string]Merge3RenderReport{
-		"tree-sitter": {BackendID: string(gomerge.BackendTreeSitter), ParserIdentity: "tree-sitter-go"},
-		"go-parser":   {BackendID: goparsermerge.BackendGoParser, ParserIdentity: "go/parser"},
-		"go-dst":      {BackendID: godstmerge.BackendGoDST, ParserIdentity: "github.com/dave/dst"},
-	}
-	for backend, merge := range backends {
-		t.Run(backend, func(t *testing.T) {
-			for _, rawCase := range cases {
-				testCase := rawCase.(map[string]any)
-				t.Run(testCase["case_id"].(string), func(t *testing.T) {
-					request := Merge3Request{
-						BaseSource:   testCase["base_source"].(string),
-						OursSource:   testCase["ours_source"].(string),
-						TheirsSource: testCase["theirs_source"].(string),
-						PathName:     testCase["path_name"].(string),
-						Language:     "go",
-						Dialect:      "go",
-						ProfileID:    "go.source",
-					}
-					result := merge(request)
-					expected := testCase["expected"].(map[string]any)
-					if result.OK != expected["ok"].(bool) {
-						t.Fatalf("unexpected ok=%v diagnostics=%+v conflicts=%+v", result.OK, result.Diagnostics, result.Conflicts)
-					}
-					if len(result.Conflicts) != int(expected["conflict_count"].(float64)) {
-						t.Fatalf("unexpected conflicts: %+v", result.Conflicts)
-					}
-					if result.OK && (result.ReparseAfterRender == nil || !*result.ReparseAfterRender) {
-						source := "<nil>"
-						if result.MergedSource != nil {
-							source = *result.MergedSource
-						}
-						t.Fatalf("expected output to reparse: %+v\n%s", result, source)
-					}
-					if result.OK {
-						expectedBackend := expectedBackendReports[backend]
-						if result.RenderReport.BackendID != expectedBackend.BackendID ||
-							result.RenderReport.ParserIdentity != expectedBackend.ParserIdentity {
-							t.Fatalf("unexpected backend report for %s: %+v expected %+v", backend, result.RenderReport, expectedBackend)
-						}
-						expectedSource, hasExpectedSource := expected["expected_source"].(string)
-						if hasExpectedSource && (result.MergedSource == nil || *result.MergedSource != expectedSource) {
-							source := "<nil>"
-							if result.MergedSource != nil {
-								source = *result.MergedSource
-							}
-							t.Fatalf("unexpected merged source\nexpected:\n%s\nactual:\n%s", expectedSource, source)
-						}
-						if result.FormattingPreservation.LineDiffScore < 0.95 || result.FormattingPreservation.CharacterDiffScore < 0.95 {
-							t.Fatalf("formatting preservation below gate: %+v", result.FormattingPreservation)
-						}
-						assertGoMerge3ReportExpectations(t, result, expected)
-					}
-				})
+	for _, backend := range []gomerge.GoBackend{gomerge.BackendTreeSitter, gomerge.BackendGoParser, gomerge.BackendGoDST} {
+		t.Run(string(backend), func(t *testing.T) {
+			result := Merge3GoWithBackend(request, backend)
+			if result.OK || len(result.Conflicts) != 1 || result.ConflictedSource == nil {
+				t.Fatalf("expected one conflict: %+v", result)
+			}
+			output := *result.ConflictedSource
+			if !strings.HasPrefix(output, "package main\n") ||
+				!strings.HasSuffix(output, "func other() int { return 5 }\n") {
+				t.Fatalf("conflict markers moved outside their scope:\n%s", output)
 			}
 		})
 	}

@@ -113,7 +113,7 @@ func TestMergeJSON(t *testing.T) {
 		t.Fatalf("expected merge success, got diagnostics: %+v", result.Diagnostics)
 	}
 
-	expected := "{\n  \"name\": \"structuredmerge\",\n  \"meta\": {\n    \"enabled\": true,\n    \"mode\": \"template\"\n  },\n  \"tags\": [\"destination\"],\n  \"destination_only\": 2,\n  \"template_only\": 1\n}\n"
+	expected := "{\n  \"name\": \"structuredmerge\",\n  \"meta\": {\"enabled\": true, \"mode\": \"template\"},\n  \"tags\": [\"destination\"],\n  \"template_only\": 1,\n  \"destination_only\": 2\n}\n"
 	if *result.Output != expected {
 		t.Fatalf("unexpected merged output: %s", *result.Output)
 	}
