@@ -79,15 +79,15 @@ type RustBackendFeatureProfile struct {
 	SupportedPolicies []astmerge.PolicyReference
 }
 
-func destinationWinsArrayPolicy() astmerge.PolicyReference {
-	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"}
+func destinationPreferredArrayPolicy() astmerge.PolicyReference {
+	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_preferred_array"}
 }
 
 func RustFeatureProfileInfo() RustFeatureProfile {
 	return RustFeatureProfile{
 		Family:            "rust",
 		SupportedDialects: []RustDialect{DialectRust},
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 }
 
@@ -102,7 +102,7 @@ func RustBackendFeatureProfileInfo(backend RustBackend) RustBackendFeatureProfil
 			Backend:           string(resolved),
 			BackendRef:        nil,
 			SupportsDialects:  false,
-			SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+			SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 		}
 	}
 
@@ -110,7 +110,7 @@ func RustBackendFeatureProfileInfo(backend RustBackend) RustBackendFeatureProfil
 		Backend:           treehaver.KreuzbergLanguagePackBackend.ID,
 		BackendRef:        &treehaver.KreuzbergLanguagePackBackend,
 		SupportsDialects:  true,
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 }
 
@@ -242,6 +242,5 @@ func MatchRustOwners(template RustAnalysis, destination RustAnalysis) RustOwnerM
 }
 
 func MergeRust(templateSource, destinationSource string, dialect RustDialect) astmerge.MergeResult[string] {
-	profile := corebridge.Profile{ProviderID: "kernel.rust", ProfileID: "kernel.rust.owners.v1", Family: "rust"}
-	return corebridge.MergeTemplate(profile, string(dialect), "rust", templateSource, destinationSource, destinationWinsArrayPolicy())
+	return corebridge.MergeTemplate(corebridge.Rust, string(dialect), "rust", templateSource, destinationSource, destinationPreferredArrayPolicy())
 }

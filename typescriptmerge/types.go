@@ -80,15 +80,15 @@ type TypeScriptBackendFeatureProfile struct {
 	SupportedPolicies []astmerge.PolicyReference
 }
 
-func destinationWinsArrayPolicy() astmerge.PolicyReference {
-	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"}
+func destinationPreferredArrayPolicy() astmerge.PolicyReference {
+	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_preferred_array"}
 }
 
 func TypeScriptFeatureProfileInfo() TypeScriptFeatureProfile {
 	return TypeScriptFeatureProfile{
 		Family:            "typescript",
 		SupportedDialects: []TypeScriptDialect{DialectTypeScript, DialectTSX},
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 }
 
@@ -98,7 +98,7 @@ func TypeScriptBackendFeatureProfileInfo(backend TypeScriptBackend) TypeScriptBa
 		Backend:           string(resolved),
 		BackendRef:        &treehaver.KreuzbergLanguagePackBackend,
 		SupportsDialects:  true,
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 }
 
@@ -255,6 +255,5 @@ func MatchTypeScriptOwners(template TypeScriptAnalysis, destination TypeScriptAn
 }
 
 func MergeTypeScript(templateSource, destinationSource string, dialect TypeScriptDialect) astmerge.MergeResult[string] {
-	profile := corebridge.Profile{ProviderID: "kernel.typescript", ProfileID: "kernel.typescript.owners.v1", Family: "typescript"}
-	return corebridge.MergeTemplate(profile, string(dialect), string(dialect), templateSource, destinationSource, destinationWinsArrayPolicy())
+	return corebridge.MergeTemplate(corebridge.TypeScript, string(dialect), string(dialect), templateSource, destinationSource, destinationPreferredArrayPolicy())
 }

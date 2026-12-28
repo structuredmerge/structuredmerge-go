@@ -1262,7 +1262,11 @@ func DefaultFamilyMergeAdapterRegistry(allowedFamilies ...string) FamilyMergeAda
 			if entry.DestinationContent != nil {
 				destination = *entry.DestinationContent
 			}
-			return rubymerge.MergeRuby(template, destination, "ruby")
+			dialect := rubymerge.DialectRuby
+			if entry.Classification.FileType == "gemfile" {
+				dialect = rubymerge.DialectGemfile
+			}
+			return rubymerge.MergeRuby(template, destination, dialect)
 		}
 	}
 	return registry

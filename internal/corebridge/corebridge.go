@@ -82,6 +82,11 @@ func Execute(request Request) (*core.OperationResult, error) {
 		sources[role] = core.OperationSource{SourceID: string(role), Role: role, Content: core.Ptr(text),
 			Encoding: "utf-8", ByteLength: uint64(len(text)), Sha256: hex.EncodeToString(sum[:])}
 	}
+	dialect := core.Ptr(request.Dialect)
+	if request.Profile.Family == "python" {
+		// The profile declares no explicit dialect.
+		dialect = nil
+	}
 	return core.ExecuteOperation(core.OperationRequest{
 		Schema:    "structuredmerge.operation-request/v1",
 		RequestID: "go-" + request.Profile.ProviderID,
@@ -89,7 +94,7 @@ func Execute(request Request) (*core.OperationResult, error) {
 		Sources:   sources,
 		ProviderSelection: &core.MergeProviderSelection{
 			ProviderID: core.Ptr(request.Profile.ProviderID), Family: core.Ptr(request.Profile.Family),
-			Dialect: core.Ptr(request.Dialect), ProfileID: core.Ptr(request.Profile.ProfileID),
+			Dialect: dialect, ProfileID: core.Ptr(request.Profile.ProfileID),
 			RequiredCapabilities: []string{request.Policy.Operation}},
 		ParserSelection: &core.OperationParserSelection{Backend: core.Ptr(parser)},
 	}, defaultLimits)

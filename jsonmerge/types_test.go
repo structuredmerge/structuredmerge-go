@@ -143,7 +143,7 @@ func TestMergeJSONPreservesDestinationArrayAsBaselineArrayPolicy(t *testing.T) {
 	if *result.Output != "{\"items\":[9],\"meta\":{\"tags\":[\"destination\"],\"mode\":\"template\"}}" {
 		t.Fatalf("unexpected output: %q", *result.Output)
 	}
-	if len(result.Policies) != 1 || result.Policies[0].Name != "destination_wins_array" {
+	if len(result.Policies) != 1 || result.Policies[0].Name != "destination_preferred_array" {
 		t.Fatalf("unexpected policies: %+v", result.Policies)
 	}
 }

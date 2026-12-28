@@ -1,5 +1,3 @@
-//go:build smcore
-
 package jsonmerge
 
 import (
@@ -30,7 +28,7 @@ func JSONFeatureProfileInfo() JSONFeatureProfile {
 	return JSONFeatureProfile{
 		Family:            coreProfile.Family,
 		SupportedDialects: dialects,
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 }
 
@@ -90,5 +88,5 @@ func MergeJSON(templateSource string, destinationSource string, dialect JSONDial
 		return astmerge.MergeResult[string]{OK: false, Diagnostics: corebridge.Diagnostics(result), Policies: []astmerge.PolicyReference{}}
 	}
 	return astmerge.MergeResult[string]{OK: true, Diagnostics: corebridge.Diagnostics(result), Output: result.Output,
-		Policies: []astmerge.PolicyReference{destinationWinsArrayPolicy()}}
+		Policies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()}}
 }

@@ -2,6 +2,7 @@ package plainmerge
 
 import (
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
+	"github.com/structuredmerge/structuredmerge-go/internal/corebridge"
 	"github.com/structuredmerge/structuredmerge-go/treehaver"
 	"slices"
 	"strings"
@@ -338,31 +339,11 @@ func IsSimilar(leftSource string, rightSource string, threshold float64) TextSim
 	}
 }
 
+// MergeText merges template into destination with the kernel walk: the
+// destination's lines are kept and what only the template has is added beside
+// the line it follows there.
 func MergeText(templateSource string, destinationSource string) astmerge.MergeResult[string] {
-	template := AnalyzeText(templateSource)
-	destination := AnalyzeText(destinationSource)
-	matches := MatchTextBlocks(templateSource, destinationSource)
-	matchedTemplate := map[int]struct{}{}
-	for _, match := range matches.Matched {
-		matchedTemplate[match.TemplateIndex] = struct{}{}
-	}
-	mergedBlocks := make([]string, 0, len(template.Blocks)+len(destination.Blocks))
-
-	for _, block := range destination.Blocks {
-		mergedBlocks = append(mergedBlocks, block.Normalized)
-	}
-	for index, block := range template.Blocks {
-		if _, ok := matchedTemplate[index]; !ok {
-			mergedBlocks = append(mergedBlocks, block.Normalized)
-		}
-	}
-
-	output := strings.Join(mergedBlocks, "\n\n")
-	return astmerge.MergeResult[string]{
-		OK:          true,
-		Diagnostics: []astmerge.Diagnostic{},
-		Output:      &output,
-	}
+	return corebridge.MergeTemplate(corebridge.Text, "text", "text", templateSource, destinationSource)
 }
 
 func MatchTextBlocks(templateSource string, destinationSource string) TextBlockMatchResult {

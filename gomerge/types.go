@@ -87,15 +87,15 @@ type GoBackendFeatureProfile struct {
 	SupportedPolicies []astmerge.PolicyReference
 }
 
-func destinationWinsArrayPolicy() astmerge.PolicyReference {
-	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"}
+func destinationPreferredArrayPolicy() astmerge.PolicyReference {
+	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_preferred_array"}
 }
 
 func GoFeatureProfileInfo() GoFeatureProfile {
 	return GoFeatureProfile{
 		Family:            "go",
 		SupportedDialects: []GoDialect{DialectGo},
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 }
 
@@ -106,7 +106,7 @@ func GoBackendFeatureProfileInfo(backend GoBackend) GoBackendFeatureProfile {
 			Backend:           string(resolved),
 			BackendRef:        nil,
 			SupportsDialects:  false,
-			SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+			SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 		}
 	}
 
@@ -114,7 +114,7 @@ func GoBackendFeatureProfileInfo(backend GoBackend) GoBackendFeatureProfile {
 		Backend:           treehaver.KreuzbergLanguagePackBackend.ID,
 		BackendRef:        &treehaver.KreuzbergLanguagePackBackend,
 		SupportsDialects:  true,
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 }
 
@@ -307,7 +307,7 @@ func MergeGo(templateSource, destinationSource string, dialect GoDialect) astmer
 func MergeGoWithBackend(templateSource, destinationSource string, dialect GoDialect, backend GoBackend) astmerge.MergeResult[string] {
 	result := corebridge.MergeGoTemplate(templateSource, destinationSource, string(dialect), string(resolveBackend(backend)))
 	if result.OK {
-		result.Policies = []astmerge.PolicyReference{destinationWinsArrayPolicy()}
+		result.Policies = []astmerge.PolicyReference{destinationPreferredArrayPolicy()}
 	}
 	return result
 }

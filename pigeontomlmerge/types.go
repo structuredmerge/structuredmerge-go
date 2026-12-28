@@ -42,7 +42,7 @@ func TOMLBackendFeatureProfileInfo() TOMLBackendFeatureProfile {
 	return TOMLBackendFeatureProfile{
 		Family:            "toml",
 		SupportedDialects: []tomlmerge.TOMLDialect{tomlmerge.DialectTOML},
-		SupportedPolicies: []astmerge.PolicyReference{{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"}},
+		SupportedPolicies: []astmerge.PolicyReference{{Surface: astmerge.PolicySurfaceArray, Name: "destination_preferred_array"}},
 		Backend:           BackendPigeon,
 		BackendRef:        &treehaver.BackendReference{ID: BackendPigeon, Family: "peg"},
 	}
@@ -53,12 +53,12 @@ func TOMLPlanContext() astmerge.ConformanceFamilyPlanContext {
 		FamilyProfile: astmerge.FamilyFeatureProfile{
 			Family:            "toml",
 			SupportedDialects: []string{"toml"},
-			SupportedPolicies: []astmerge.PolicyReference{{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"}},
+			SupportedPolicies: []astmerge.PolicyReference{{Surface: astmerge.PolicySurfaceArray, Name: "destination_preferred_array"}},
 		},
 		FeatureProfile: &astmerge.ConformanceFeatureProfileView{
 			Backend:           BackendPigeon,
 			SupportsDialects:  false,
-			SupportedPolicies: []astmerge.PolicyReference{{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"}},
+			SupportedPolicies: []astmerge.PolicyReference{{Surface: astmerge.PolicySurfaceArray, Name: "destination_preferred_array"}},
 		},
 	}
 }

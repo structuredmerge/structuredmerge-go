@@ -438,7 +438,7 @@ func TestSharedFixtureJSONArrayPolicy(t *testing.T) {
 		t.Fatalf("unexpected diagnostics: %+v", result.Diagnostics)
 	}
 	assertExpectedPolicies(t, result.Policies, []astmerge.PolicyReference{
-		{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"},
+		{Surface: astmerge.PolicySurfaceArray, Name: "destination_preferred_array"},
 	})
 	if result.Output == nil || *result.Output != expected["output"].(string) {
 		t.Fatalf("unexpected output: %+v", result.Output)
@@ -464,7 +464,7 @@ func TestSharedFixtureJSONFamilyFeatureProfile(t *testing.T) {
 		}
 	}
 	assertExpectedPolicies(t, profile.SupportedPolicies, []astmerge.PolicyReference{
-		{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"},
+		{Surface: astmerge.PolicySurfaceArray, Name: "destination_preferred_array"},
 	})
 }
 

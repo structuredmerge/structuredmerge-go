@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
+	"github.com/structuredmerge/structuredmerge-go/internal/corebridge"
 	"github.com/structuredmerge/structuredmerge-go/treehaver"
 	yamlv3 "gopkg.in/yaml.v3"
 )
@@ -100,10 +101,10 @@ func unsupportedFeature(message string) astmerge.Diagnostic {
 	}
 }
 
-func destinationWinsArrayPolicy() astmerge.PolicyReference {
+func destinationPreferredArrayPolicy() astmerge.PolicyReference {
 	return astmerge.PolicyReference{
 		Surface: astmerge.PolicySurfaceArray,
-		Name:    "destination_wins_array",
+		Name:    "destination_preferred_array",
 	}
 }
 
@@ -111,7 +112,7 @@ func YAMLFeatureProfileInfo() YAMLFeatureProfile {
 	shared := astmerge.FamilyFeatureProfile{
 		Family:            "yaml",
 		SupportedDialects: []string{"yaml"},
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 
 	return YAMLFeatureProfile{
@@ -349,10 +350,6 @@ func renderOrderedYAMLMapping(mapping orderedYAMLMapping, indent int) []string {
 	return lines
 }
 
-func canonicalOrderedYAML(mapping orderedYAMLMapping) string {
-	return strings.Join(renderOrderedYAMLMapping(mapping, 0), "\n") + "\n"
-}
-
 func collectYAMLOwners(mapping map[string]any, prefix string) []YAMLOwner {
 	keys := make([]string, 0, len(mapping))
 	for key := range mapping {
@@ -409,53 +406,6 @@ func parseYAMLMapping(source string, backend YAMLBackend) (map[string]any, error
 		return nil, fmt.Errorf("YAML documents must parse to a mapping root")
 	}
 	return normalized, nil
-}
-
-func parseOrderedYAMLMapping(source string, backend YAMLBackend) (orderedYAMLMapping, error) {
-	if backend != BackendKreuzberg {
-		return orderedYAMLMapping{}, fmt.Errorf("unsupported YAML backend %s", backend)
-	}
-
-	var document yamlv3.Node
-	if err := yamlv3.Unmarshal([]byte(source), &document); err != nil {
-		return orderedYAMLMapping{}, err
-	}
-	if len(document.Content) == 0 {
-		return orderedYAMLMapping{}, fmt.Errorf("YAML documents must parse to a mapping root")
-	}
-
-	normalized, ok := normalizeOrderedYAMLNode(document.Content[0]).(orderedYAMLMapping)
-	if !ok {
-		return orderedYAMLMapping{}, fmt.Errorf("YAML documents must parse to a mapping root")
-	}
-	return normalized, nil
-}
-
-func normalizeOrderedYAMLNode(node *yamlv3.Node) any {
-	switch node.Kind {
-	case yamlv3.MappingNode:
-		mapping := orderedYAMLMapping{values: map[string]any{}}
-		for index := 0; index+1 < len(node.Content); index += 2 {
-			key := node.Content[index].Value
-			mapping.keys = append(mapping.keys, key)
-			mapping.values[key] = normalizeOrderedYAMLNode(node.Content[index+1])
-		}
-		return mapping
-	case yamlv3.SequenceNode:
-		items := make([]any, 0, len(node.Content))
-		for _, child := range node.Content {
-			items = append(items, normalizeOrderedYAMLNode(child))
-		}
-		return items
-	case yamlv3.ScalarNode:
-		var decoded any
-		if err := node.Decode(&decoded); err == nil {
-			return decoded
-		}
-		return node.Value
-	default:
-		return nil
-	}
 }
 
 func ParseYAML(source string, dialect YAMLDialect) astmerge.ParseResult[YAMLAnalysis] {
@@ -541,58 +491,6 @@ func ParseYAMLWithParser(source string, dialect YAMLDialect, parser func(string,
 	return parser(source, dialect)
 }
 
-func MergeYAMLWithParser(templateSource string, destinationSource string, dialect YAMLDialect, parser func(string, YAMLDialect) astmerge.ParseResult[YAMLAnalysis]) astmerge.MergeResult[string] {
-	template := ParseYAMLWithParser(templateSource, dialect, parser)
-	if !template.OK || template.Analysis == nil {
-		return astmerge.MergeResult[string]{
-			OK:          false,
-			Diagnostics: template.Diagnostics,
-		}
-	}
-
-	destination := ParseYAMLWithParser(destinationSource, dialect, parser)
-	if !destination.OK || destination.Analysis == nil {
-		diagnostics := make([]astmerge.Diagnostic, 0, len(destination.Diagnostics))
-		for _, diagnostic := range destination.Diagnostics {
-			if diagnostic.Category == astmerge.CategoryParseError {
-				diagnostic.Category = astmerge.CategoryDestinationParseError
-			}
-			diagnostics = append(diagnostics, diagnostic)
-		}
-		return astmerge.MergeResult[string]{
-			OK:          false,
-			Diagnostics: diagnostics,
-		}
-	}
-
-	templateMapping, err := parseOrderedYAMLMapping(templateSource, BackendKreuzberg)
-	if err != nil {
-		return astmerge.MergeResult[string]{
-			OK:          false,
-			Diagnostics: []astmerge.Diagnostic{parseError(err.Error())},
-		}
-	}
-	destinationMapping, err := parseOrderedYAMLMapping(destinationSource, BackendKreuzberg)
-	if err != nil {
-		return astmerge.MergeResult[string]{
-			OK: false,
-			Diagnostics: []astmerge.Diagnostic{{
-				Severity: astmerge.SeverityError,
-				Category: astmerge.CategoryDestinationParseError,
-				Message:  err.Error(),
-			}},
-		}
-	}
-
-	output := canonicalOrderedYAML(mergeYAMLMappings(templateMapping, destinationMapping))
-	return astmerge.MergeResult[string]{
-		OK:          true,
-		Diagnostics: []astmerge.Diagnostic{},
-		Output:      &output,
-		Policies:    []astmerge.PolicyReference{destinationWinsArrayPolicy()},
-	}
-}
-
 func MatchYAMLOwners(template YAMLAnalysis, destination YAMLAnalysis) YAMLOwnerMatchResult {
 	destinationOwners := make(map[string]struct{}, len(destination.Owners))
 	for _, owner := range destination.Owners {
@@ -631,38 +529,6 @@ func MatchYAMLOwners(template YAMLAnalysis, destination YAMLAnalysis) YAMLOwnerM
 	}
 }
 
-func mergeYAMLMappings(template orderedYAMLMapping, destination orderedYAMLMapping) orderedYAMLMapping {
-	merged := orderedYAMLMapping{values: map[string]any{}}
-
-	for _, key := range template.keys {
-		templateValue := template.values[key]
-		destinationValue, inDestination := destination.values[key]
-		if !inDestination {
-			merged.values[key] = templateValue
-			merged.keys = append(merged.keys, key)
-			continue
-		}
-
-		templateMapping, templateIsMapping := templateValue.(orderedYAMLMapping)
-		destinationMapping, destinationIsMapping := destinationValue.(orderedYAMLMapping)
-		if templateIsMapping && destinationIsMapping {
-			merged.values[key] = mergeYAMLMappings(templateMapping, destinationMapping)
-		} else {
-			merged.values[key] = destinationValue
-		}
-		merged.keys = append(merged.keys, key)
-	}
-
-	for _, key := range destination.keys {
-		if _, inTemplate := template.values[key]; !inTemplate {
-			merged.keys = append(merged.keys, key)
-			merged.values[key] = destination.values[key]
-		}
-	}
-
-	return merged
-}
-
 func MergeYAML(templateSource string, destinationSource string, dialect YAMLDialect) astmerge.MergeResult[string] {
 	return MergeYAMLWithBackend(templateSource, destinationSource, dialect, BackendKreuzberg)
 }
@@ -675,5 +541,8 @@ func MergeYAMLWithBackend(templateSource string, destinationSource string, diale
 		}
 	}
 
-	return mergeYAMLTemplate(templateSource, destinationSource, dialect)
+	if dialect != DialectYAML {
+		return astmerge.MergeResult[string]{Diagnostics: []astmerge.Diagnostic{unsupportedFeature("Unsupported YAML dialect.")}}
+	}
+	return corebridge.MergeTemplate(corebridge.YAML, string(dialect), "yaml", templateSource, destinationSource, destinationPreferredArrayPolicy())
 }

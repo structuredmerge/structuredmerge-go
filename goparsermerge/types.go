@@ -39,8 +39,8 @@ func unsupportedFeature(message string) astmerge.Diagnostic {
 	}
 }
 
-func destinationWinsArrayPolicy() astmerge.PolicyReference {
-	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"}
+func destinationPreferredArrayPolicy() astmerge.PolicyReference {
+	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_preferred_array"}
 }
 
 func GoFeatureProfileInfo() gomerge.GoFeatureProfile {
@@ -55,7 +55,7 @@ func GoBackendFeatureProfileInfo() GoBackendFeatureProfile {
 	return GoBackendFeatureProfile{
 		Family:            "go",
 		SupportedDialects: []gomerge.GoDialect{gomerge.DialectGo},
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 		Backend:           BackendGoParser,
 		BackendRef:        &treehaver.BackendReference{ID: BackendGoParser, Family: "native"},
 	}
@@ -66,12 +66,12 @@ func GoPlanContext() astmerge.ConformanceFamilyPlanContext {
 		FamilyProfile: astmerge.FamilyFeatureProfile{
 			Family:            "go",
 			SupportedDialects: []string{"go"},
-			SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+			SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 		},
 		FeatureProfile: &astmerge.ConformanceFeatureProfileView{
 			Backend:           BackendGoParser,
 			SupportsDialects:  true,
-			SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+			SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 		},
 	}
 }

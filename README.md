@@ -195,7 +195,9 @@ The tree-sitter backend path uses the released
 Package `core` is the alef-generated Go binding for the StructuredMerge Rust
 core, vendored verbatim from core's `packages/go` at the commit in
 `core/CORE_COMMIT` (refresh with `workspace-scripts/sync_core_binding.sh`).
-Families routed through core compile in with the `smcore` build tag. No native
-core artifacts are published yet, so `mise run check` first builds
+Every format package and the Git driver merge through core's one recursive walk;
+Go keeps parsing helpers, reports and command-line handling, not a merge engine
+of its own. The `smcore` build tag selects core's own helpers for template
+classification and source processing. No native core artifacts are published yet, so `mise run check` first builds
 `structuredmerge-core-ffi` at the pinned commit into `core/.lib/` (needs Rust;
 set `STRUCTUREDMERGE_CORE_SRC` to reuse a local core checkout).
