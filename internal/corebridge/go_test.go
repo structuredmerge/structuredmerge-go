@@ -1,6 +1,10 @@
 package corebridge
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/structuredmerge/structuredmerge-go/astmerge"
+)
 
 func TestMergeGoTemplateReadsASnippetInThePackageOfTheOtherSide(t *testing.T) {
 	file := "package tools\n\nfunc Run() {}\n"
@@ -20,4 +24,11 @@ func deref(text *string) string {
 		return ""
 	}
 	return *text
+}
+
+func TestATemplateMergeReportsATextFallback(t *testing.T) {
+	result := MergeTemplate(YAML, "yaml", "yaml", "b: 1\n", "  a: 1\n")
+	if !result.OK || len(result.Diagnostics) != 1 || result.Diagnostics[0].Category != astmerge.CategoryFallbackApplied {
+		t.Fatalf("unexpected merge: %+v", result)
+	}
 }
