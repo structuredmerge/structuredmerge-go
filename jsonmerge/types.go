@@ -100,10 +100,10 @@ func parseError(message string) astmerge.Diagnostic {
 	}
 }
 
-func destinationWinsArrayPolicy() astmerge.PolicyReference {
+func destinationPreferredArrayPolicy() astmerge.PolicyReference {
 	return astmerge.PolicyReference{
 		Surface: astmerge.PolicySurfaceArray,
-		Name:    "destination_wins_array",
+		Name:    "destination_preferred_array",
 	}
 }
 

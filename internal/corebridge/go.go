@@ -2,6 +2,7 @@ package corebridge
 
 import (
 	"fmt"
+	"go/parser"
 	"go/scanner"
 	"go/token"
 	"strings"
@@ -10,8 +11,6 @@ import (
 	"github.com/structuredmerge/structuredmerge-go/core"
 	"github.com/structuredmerge/structuredmerge-go/internal/gohost"
 )
-
-var goProfile = Profile{ProviderID: "kernel.go", ProfileID: "kernel.go.owners.v1", Family: "go"}
 
 func GoParserBackend(backend string) (string, error) {
 	switch backend {
@@ -42,23 +41,40 @@ func isGoSnippet(source string) bool {
 	}
 }
 
+// packageClause is the package clause of a file, or nothing when it has none
+// that parses: the kernel then reports the file.
+func packageClause(source string) string {
+	file, err := parser.ParseFile(token.NewFileSet(), "source.go", source, parser.PackageClauseOnly)
+	if err != nil {
+		return ""
+	}
+	return "package " + file.Name.Name + "\n\n"
+}
+
 // MergeGoTemplate sends both revisions to the kernel using the requested parser.
 func MergeGoTemplate(template, destination, dialect, backend string) astmerge.MergeResult[string] {
-	parser, err := GoParserBackend(backend)
+	backendID, err := GoParserBackend(backend)
 	if err != nil {
 		return astmerge.MergeResult[string]{Diagnostics: Failure(err)}
 	}
-	snippet := isGoSnippet(template) && isGoSnippet(destination)
+	templateSnippet, destinationSnippet := isGoSnippet(template), isGoSnippet(destination)
+	snippet := templateSnippet && destinationSnippet
 	bom := ""
-	if snippet {
+	switch {
+	case snippet:
 		if strings.HasPrefix(destination, utf8BOM) {
 			bom = utf8BOM
 		}
 		template = snippetPackage + strings.TrimPrefix(template, utf8BOM)
 		destination = snippetPackage + strings.TrimPrefix(destination, utf8BOM)
+	case templateSnippet:
+		// A snippet belongs to the package of the file it goes into.
+		template = packageClause(destination) + strings.TrimPrefix(template, utf8BOM)
+	case destinationSnippet:
+		destination = packageClause(template) + strings.TrimPrefix(destination, utf8BOM)
 	}
 	result, err := Execute(Request{
-		Profile: goProfile, Dialect: dialect, ParserBackend: parser, Policy: Merge2Policy(),
+		Profile: Go, Dialect: dialect, ParserBackend: backendID, Policy: Merge2Policy(),
 		Sources: map[core.SourceRole]string{core.SourceRoleIncoming: template, core.SourceRoleCurrent: destination},
 	})
 	if err != nil {

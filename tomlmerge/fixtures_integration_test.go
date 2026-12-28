@@ -54,7 +54,7 @@ func TestSharedFixtureTOMLFeatureProfile(t *testing.T) {
 	if len(profile.SupportedDialects) != 1 || string(profile.SupportedDialects[0]) != "toml" {
 		t.Fatalf("unexpected dialects: %+v", profile.SupportedDialects)
 	}
-	if len(profile.SupportedPolicies) != 1 || profile.SupportedPolicies[0].Name != "destination_wins_array" {
+	if len(profile.SupportedPolicies) != 1 || profile.SupportedPolicies[0].Name != "destination_preferred_array" {
 		t.Fatalf("unexpected policies: %+v", profile.SupportedPolicies)
 	}
 

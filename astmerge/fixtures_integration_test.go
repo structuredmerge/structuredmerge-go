@@ -1298,7 +1298,7 @@ func TestSharedFixturePolicyVocabulary(t *testing.T) {
 		},
 		{
 			Surface: PolicySurfaceArray,
-			Name:    "destination_wins_array",
+			Name:    "destination_preferred_array",
 		},
 	}
 
@@ -1330,7 +1330,7 @@ func TestSharedFixturePolicyReporting(t *testing.T) {
 	policies := []PolicyReference{
 		{
 			Surface: PolicySurfaceArray,
-			Name:    "destination_wins_array",
+			Name:    "destination_preferred_array",
 		},
 		{
 			Surface: PolicySurfaceFallback,
@@ -1359,7 +1359,7 @@ func TestSharedFixtureFamilyFeatureProfile(t *testing.T) {
 		SupportedPolicies: []PolicyReference{
 			{
 				Surface: PolicySurfaceArray,
-				Name:    "destination_wins_array",
+				Name:    "destination_preferred_array",
 			},
 		},
 	}
@@ -2466,7 +2466,7 @@ func TestSharedFixtureConformanceSuiteDefinitions(t *testing.T) {
 			Family:            "json",
 			SupportedDialects: []string{"json", "jsonc"},
 			SupportedPolicies: []PolicyReference{
-				{Surface: PolicySurfaceArray, Name: "destination_wins_array"},
+				{Surface: PolicySurfaceArray, Name: "destination_preferred_array"},
 				{Surface: PolicySurfaceFallback, Name: "trailing_comma_destination_fallback"},
 			},
 		},
@@ -2480,7 +2480,7 @@ func TestSharedFixtureConformanceSuiteDefinitions(t *testing.T) {
 			Family:            "json",
 			SupportedDialects: []string{"json", "jsonc"},
 			SupportedPolicies: []PolicyReference{
-				{Surface: PolicySurfaceArray, Name: "destination_wins_array"},
+				{Surface: PolicySurfaceArray, Name: "destination_preferred_array"},
 				{Surface: PolicySurfaceFallback, Name: "trailing_comma_destination_fallback"},
 			},
 		},
@@ -2516,7 +2516,7 @@ func TestSharedFixtureNamedConformanceSuiteReport(t *testing.T) {
 		&ConformanceFeatureProfileView{
 			Backend:           "kreuzberg-language-pack",
 			SupportsDialects:  false,
-			SupportedPolicies: []PolicyReference{{Surface: PolicySurfaceArray, Name: "destination_wins_array"}},
+			SupportedPolicies: []PolicyReference{{Surface: PolicySurfaceArray, Name: "destination_preferred_array"}},
 		},
 	)
 
@@ -2572,7 +2572,7 @@ func TestSharedFixtureNamedConformanceSuiteRunner(t *testing.T) {
 		&ConformanceFeatureProfileView{
 			Backend:           "kreuzberg-language-pack",
 			SupportsDialects:  false,
-			SupportedPolicies: []PolicyReference{{Surface: PolicySurfaceArray, Name: "destination_wins_array"}},
+			SupportedPolicies: []PolicyReference{{Surface: PolicySurfaceArray, Name: "destination_preferred_array"}},
 		},
 	)
 
@@ -2655,7 +2655,7 @@ func TestSharedFixtureNamedConformanceSuiteEntry(t *testing.T) {
 		&ConformanceFeatureProfileView{
 			Backend:           "kreuzberg-language-pack",
 			SupportsDialects:  false,
-			SupportedPolicies: []PolicyReference{{Surface: PolicySurfaceArray, Name: "destination_wins_array"}},
+			SupportedPolicies: []PolicyReference{{Surface: PolicySurfaceArray, Name: "destination_preferred_array"}},
 		},
 	)
 
@@ -2719,14 +2719,14 @@ func TestSharedFixtureConformanceFamilyPlanContext(t *testing.T) {
 			Family:            "json",
 			SupportedDialects: []string{"json", "jsonc"},
 			SupportedPolicies: []PolicyReference{
-				{Surface: PolicySurfaceArray, Name: "destination_wins_array"},
+				{Surface: PolicySurfaceArray, Name: "destination_preferred_array"},
 				{Surface: PolicySurfaceFallback, Name: "trailing_comma_destination_fallback"},
 			},
 		},
 		FeatureProfile: &ConformanceFeatureProfileView{
 			Backend:           "kreuzberg-language-pack",
 			SupportsDialects:  false,
-			SupportedPolicies: []PolicyReference{{Surface: PolicySurfaceArray, Name: "destination_wins_array"}},
+			SupportedPolicies: []PolicyReference{{Surface: PolicySurfaceArray, Name: "destination_preferred_array"}},
 		},
 	}
 
@@ -3619,7 +3619,7 @@ func TestSharedFixtureNamedConformanceSuiteResults(t *testing.T) {
 		&ConformanceFeatureProfileView{
 			Backend:           "kreuzberg-language-pack",
 			SupportsDialects:  false,
-			SupportedPolicies: []PolicyReference{{Surface: PolicySurfaceArray, Name: "destination_wins_array"}},
+			SupportedPolicies: []PolicyReference{{Surface: PolicySurfaceArray, Name: "destination_preferred_array"}},
 		},
 	)
 

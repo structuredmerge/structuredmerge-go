@@ -112,7 +112,7 @@ func TestSharedFixtureAdapterPolicySupport(t *testing.T) {
 		SupportedPolicies: []PolicyReference{
 			{
 				Surface: PolicySurfaceArray,
-				Name:    "destination_wins_array",
+				Name:    "destination_preferred_array",
 			},
 			{
 				Surface: PolicySurfaceFallback,
@@ -148,7 +148,7 @@ func TestSharedFixtureAdapterFeatureProfile(t *testing.T) {
 		SupportedPolicies: []PolicyReference{
 			{
 				Surface: PolicySurfaceArray,
-				Name:    "destination_wins_array",
+				Name:    "destination_preferred_array",
 			},
 			{
 				Surface: PolicySurfaceFallback,

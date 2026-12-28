@@ -12,7 +12,7 @@ on:
       - "!*" # Do not execute on tags
   pull_request:
     branches:
-      - "*"
+      - "**"
   workflow_dispatch:
 
 concurrency:

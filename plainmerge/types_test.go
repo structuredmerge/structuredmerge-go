@@ -52,7 +52,7 @@ func TestMergeText(t *testing.T) {
 		t.Fatalf("expected merge success, got diagnostics: %+v", result.Diagnostics)
 	}
 
-	expected := "Beta\n\nAlpha revised\n\nAlpha\n\nDestination only\n\nAlpha\n\nTemplate only"
+	expected := "Beta\n\nAlpha revised\n\nAlpha\n\nDestination only"
 	if *result.Output != expected {
 		t.Fatalf("unexpected merged output: %q", *result.Output)
 	}

@@ -13,7 +13,12 @@ import (
 
 type RubyDialect string
 
-const DialectRuby RubyDialect = "ruby"
+const (
+	DialectRuby RubyDialect = "ruby"
+	// DialectGemfile pairs a gem declaration with the same gem's, whatever
+	// condition or options either has.
+	DialectGemfile RubyDialect = "gemfile"
+)
 
 type RubyOwnerKind string
 
@@ -92,8 +97,8 @@ var (
 	magicCommentKeys = []string{"coding", "encoding", "frozen_string_literal", "shareable_constant_value", "typed", "warn_indent"}
 )
 
-func destinationWinsArrayPolicy() astmerge.PolicyReference {
-	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_wins_array"}
+func destinationPreferredArrayPolicy() astmerge.PolicyReference {
+	return astmerge.PolicyReference{Surface: astmerge.PolicySurfaceArray, Name: "destination_preferred_array"}
 }
 
 func configurationError(message string) astmerge.Diagnostic {
@@ -307,7 +312,7 @@ func RubyFeatureProfileInfo() RubyFeatureProfile {
 	return RubyFeatureProfile{
 		Family:            "ruby",
 		SupportedDialects: []RubyDialect{DialectRuby},
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 }
 
@@ -319,7 +324,7 @@ func RubyBackendFeatureProfileInfo() RubyBackendFeatureProfile {
 	return RubyBackendFeatureProfile{
 		Family:            "ruby",
 		SupportedDialects: []RubyDialect{DialectRuby},
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 		Backend:           "kreuzberg-language-pack",
 		BackendRef:        &treehaver.KreuzbergLanguagePackBackend,
 		SupportsDialects:  true,
@@ -332,7 +337,7 @@ func RubyPlanContext() astmerge.ConformanceFamilyPlanContext {
 		FamilyProfile: astmerge.FamilyFeatureProfile{
 			Family:            "ruby",
 			SupportedDialects: []string{"ruby"},
-			SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+			SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 		},
 		FeatureProfile: &astmerge.ConformanceFeatureProfileView{
 			Backend:           backendProfile.Backend,
@@ -384,8 +389,7 @@ func MatchRubyOwners(template RubyAnalysis, destination RubyAnalysis) RubyOwnerM
 }
 
 func MergeRuby(templateSource, destinationSource string, dialect RubyDialect) astmerge.MergeResult[string] {
-	profile := corebridge.Profile{ProviderID: "kernel.ruby", ProfileID: "kernel.ruby.statements.v1", Family: "ruby"}
-	return corebridge.MergeTemplate(profile, string(dialect), "ruby", templateSource, destinationSource, destinationWinsArrayPolicy())
+	return corebridge.MergeTemplate(corebridge.Ruby, string(dialect), "ruby", templateSource, destinationSource, destinationPreferredArrayPolicy())
 }
 
 func rubyExampleLinePrefix(line string) string {
@@ -458,7 +462,7 @@ func ApplyRubyDelegatedChildOutputs(
 		OK:          true,
 		Diagnostics: []astmerge.Diagnostic{},
 		Output:      &output,
-		Policies:    []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		Policies:    []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 }
 

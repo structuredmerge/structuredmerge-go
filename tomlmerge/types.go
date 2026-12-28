@@ -97,10 +97,10 @@ func unsupportedFeature(message string) astmerge.Diagnostic {
 	}
 }
 
-func destinationWinsArrayPolicy() astmerge.PolicyReference {
+func destinationPreferredArrayPolicy() astmerge.PolicyReference {
 	return astmerge.PolicyReference{
 		Surface: astmerge.PolicySurfaceArray,
-		Name:    "destination_wins_array",
+		Name:    "destination_preferred_array",
 	}
 }
 
@@ -108,7 +108,7 @@ func TOMLFeatureProfileInfo() TOMLFeatureProfile {
 	shared := astmerge.FamilyFeatureProfile{
 		Family:            "toml",
 		SupportedDialects: []string{"toml"},
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 
 	return TOMLFeatureProfile{
@@ -129,7 +129,7 @@ func TOMLBackendFeatureProfileInfo(backend TOMLBackend) TOMLBackendFeatureProfil
 			Backend:           string(resolved),
 			BackendRef:        nil,
 			SupportsDialects:  false,
-			SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+			SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 		}
 	}
 
@@ -137,7 +137,7 @@ func TOMLBackendFeatureProfileInfo(backend TOMLBackend) TOMLBackendFeatureProfil
 		Backend:           treehaver.KreuzbergLanguagePackBackend.ID,
 		BackendRef:        &treehaver.KreuzbergLanguagePackBackend,
 		SupportsDialects:  false,
-		SupportedPolicies: []astmerge.PolicyReference{destinationWinsArrayPolicy()},
+		SupportedPolicies: []astmerge.PolicyReference{destinationPreferredArrayPolicy()},
 	}
 }
 
@@ -498,7 +498,5 @@ func MergeTOMLWithBackend(templateSource string, destinationSource string, diale
 			Diagnostics: []astmerge.Diagnostic{unsupportedFeature(fmt.Sprintf("Unsupported TOML backend %s.", resolved))},
 		}
 	}
-
-	profile := corebridge.Profile{ProviderID: "kernel.toml", ProfileID: "kernel.toml.document.v1", Family: "toml"}
-	return corebridge.MergeTemplate(profile, string(dialect), "toml", templateSource, destinationSource, destinationWinsArrayPolicy())
+	return corebridge.MergeTemplate(corebridge.TOML, string(dialect), "toml", templateSource, destinationSource, destinationPreferredArrayPolicy())
 }

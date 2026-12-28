@@ -14,7 +14,7 @@ import (
 	"github.com/structuredmerge/structuredmerge-go/internal/gohost"
 )
 
-var goOwners = corebridge.Profile{ProviderID: "kernel.go", ProfileID: "kernel.go.owners.v1", Family: "go"}
+var goOwners = corebridge.Go
 
 type merge3Case struct {
 	CaseID       string `json:"case_id"`

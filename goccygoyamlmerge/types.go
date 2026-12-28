@@ -109,5 +109,17 @@ func MergeYAML(templateSource string, destinationSource string, dialect yamlmerg
 		}
 	}
 
-	return mergeYAMLTemplate(templateSource, destinationSource, dialect)
+	// The document goccy/go-yaml rejects is not merged; core walks the rest.
+	if template := ParseYAML(templateSource, dialect); !template.OK {
+		return astmerge.MergeResult[string]{Diagnostics: template.Diagnostics}
+	}
+	if destination := ParseYAML(destinationSource, dialect); !destination.OK {
+		for index := range destination.Diagnostics {
+			if destination.Diagnostics[index].Category == astmerge.CategoryParseError {
+				destination.Diagnostics[index].Category = astmerge.CategoryDestinationParseError
+			}
+		}
+		return astmerge.MergeResult[string]{Diagnostics: destination.Diagnostics}
+	}
+	return yamlmerge.MergeYAML(templateSource, destinationSource, dialect)
 }

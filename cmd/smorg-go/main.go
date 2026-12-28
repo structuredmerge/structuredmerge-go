@@ -13,8 +13,6 @@ import (
 	"github.com/structuredmerge/structuredmerge-go/astmerge"
 	"github.com/structuredmerge/structuredmerge-go/astmergegit"
 	"github.com/structuredmerge/structuredmerge-go/core"
-	"github.com/structuredmerge/structuredmerge-go/jsonmerge"
-	"github.com/structuredmerge/structuredmerge-go/plainmerge"
 )
 
 const (
@@ -66,13 +64,12 @@ type conflictRegion struct {
 }
 
 type mergeDriverResult struct {
+	ChangeClassifications      []astmergegit.ChangeClassification
 	CoreResult                 *core.OperationResult
 	OK                         bool
 	Diagnostics                []astmerge.Diagnostic
 	Output                     *string
 	Fallbacks                  []mergeDriverFallback
-	ChangeClassifications      []astmergegit.ChangeClassification
-	OwnedRegions               []astmergegit.OwnedRegionReport
 	RenderReport               *astmergegit.Merge3RenderReport
 	Profile                    map[string]string
 	ReparseAfterRender         *bool
@@ -82,14 +79,13 @@ type mergeDriverResult struct {
 }
 
 type mergeDriverMachineReport struct {
+	ChangeClassifications      []astmergegit.ChangeClassification            `json:"change_classifications"`
 	CoreResult                 *core.OperationResult                         `json:"core_result,omitempty"`
 	Command                    string                                        `json:"command"`
 	PathName                   string                                        `json:"path_name"`
 	OK                         bool                                          `json:"ok"`
 	ExitCode                   int                                           `json:"exit_code"`
 	Fallbacks                  []mergeDriverFallback                         `json:"fallbacks"`
-	ChangeClassifications      []astmergegit.ChangeClassification            `json:"change_classifications"`
-	OwnedRegions               []astmergegit.OwnedRegionReport               `json:"owned_regions"`
 	RenderReport               *astmergegit.Merge3RenderReport               `json:"render_report,omitempty"`
 	ReparseAfterRender         *bool                                         `json:"reparse_after_render,omitempty"`
 	FormattingPreservation     *astmergegit.FormattingPreservationReport     `json:"formatting_preservation,omitempty"`
@@ -248,21 +244,14 @@ func writeMergeDriverMachineReport(reportPath string, pathName string, ok bool, 
 	if fallbacks == nil {
 		fallbacks = []mergeDriverFallback{}
 	}
-	if result.OwnedRegions == nil {
-		result.OwnedRegions = []astmergegit.OwnedRegionReport{}
-	}
-	if result.ChangeClassifications == nil {
-		result.ChangeClassifications = []astmergegit.ChangeClassification{}
-	}
 	report := mergeDriverMachineReport{
 		CoreResult:                 result.CoreResult,
 		Command:                    "merge-driver",
+		ChangeClassifications:      result.ChangeClassifications,
 		PathName:                   pathName,
 		OK:                         ok,
 		ExitCode:                   exitCode,
 		Fallbacks:                  fallbacks,
-		ChangeClassifications:      result.ChangeClassifications,
-		OwnedRegions:               result.OwnedRegions,
 		RenderReport:               result.RenderReport,
 		ReparseAfterRender:         result.ReparseAfterRender,
 		FormattingPreservation:     result.FormattingPreservation,
@@ -639,45 +628,26 @@ func (options mergeDriverOptions) effectivePath() string {
 }
 
 func mergeByPath(pathName string, language string, conflictMarkerSize int, fallbackPolicy string, ancestorSource string, currentSource string, otherSource string) mergeDriverResult {
-	switch normalizeLanguage(language, pathName) {
-	case "go":
-		return merge3Result(astmergegit.Merge3(astmergegit.Merge3Request{
-			BaseSource:         ancestorSource,
-			OursSource:         currentSource,
-			TheirsSource:       otherSource,
-			PathName:           pathName,
-			Language:           "go",
-			Dialect:            "go",
-			ProfileID:          "go.source",
-			FallbackPolicy:     fallbackPolicy,
-			ConflictMarkerSize: conflictMarkerSize,
-			RenderPolicy:       "canonical",
-		}))
-	case "json":
-		return merge3Result(astmergegit.Merge3(astmergegit.Merge3Request{
-			BaseSource:         ancestorSource,
-			OursSource:         currentSource,
-			TheirsSource:       otherSource,
-			PathName:           pathName,
-			Language:           "json",
-			Dialect:            "json",
-			ProfileID:          "json.keyed-object",
-			FallbackPolicy:     fallbackPolicy,
-			ConflictMarkerSize: conflictMarkerSize,
-			RenderPolicy:       "canonical",
-		}))
-	case "jsonc":
-		return mergeResult(jsonmerge.MergeJSON(otherSource, currentSource, jsonmerge.DialectJSONC))
-	default:
-		return mergeResult(plainmerge.MergeText(otherSource, currentSource))
-	}
+	language = astmergegit.NormalizeLanguage(language, pathName)
+	return merge3Result(astmergegit.Merge3(astmergegit.Merge3Request{
+		BaseSource:         ancestorSource,
+		OursSource:         currentSource,
+		TheirsSource:       otherSource,
+		PathName:           pathName,
+		Language:           language,
+		Dialect:            language,
+		ProfileID:          mergeProfileID(language),
+		FallbackPolicy:     fallbackPolicy,
+		ConflictMarkerSize: conflictMarkerSize,
+	}))
 }
 
-func mergeResult(result astmerge.MergeResult[string]) mergeDriverResult {
-	return mergeDriverResult{
-		OK:          result.OK,
-		Diagnostics: result.Diagnostics,
-		Output:      result.Output,
+func mergeProfileID(language string) string {
+	switch language {
+	case "json", "jsonc", "json5":
+		return "json.keyed-object"
+	default:
+		return language + ".source"
 	}
 }
 
@@ -687,13 +657,12 @@ func merge3Result(result astmergegit.Merge3Response) mergeDriverResult {
 		output = result.MergedSource
 	}
 	return mergeDriverResult{
+		ChangeClassifications:      result.ChangeClassifications,
 		CoreResult:                 result.CoreResult,
 		OK:                         result.OK && result.MergedSource != nil,
 		Diagnostics:                result.Diagnostics,
 		Output:                     output,
 		Fallbacks:                  merge3Fallbacks(result.Fallbacks),
-		ChangeClassifications:      result.ChangeClassifications,
-		OwnedRegions:               result.OwnedRegions,
 		RenderReport:               &result.RenderReport,
 		Profile:                    result.Profile,
 		ReparseAfterRender:         result.ReparseAfterRender,
@@ -714,30 +683,6 @@ func merge3Fallbacks(fallbacks []string) []mergeDriverFallback {
 		})
 	}
 	return records
-}
-
-func normalizeLanguage(language string, pathName string) string {
-	switch strings.ToLower(strings.TrimSpace(language)) {
-	case "go", "golang":
-		return "go"
-	case "json":
-		return "json"
-	case "jsonc", "json with comments":
-		return "jsonc"
-	case "plain", "text", "plaintext", "text/plain":
-		return "text"
-	}
-
-	switch strings.ToLower(filepath.Ext(pathName)) {
-	case ".go":
-		return "go"
-	case ".json":
-		return "json"
-	case ".jsonc":
-		return "jsonc"
-	default:
-		return "text"
-	}
 }
 
 func loadPathSettings(pathName string) pathSettings {
