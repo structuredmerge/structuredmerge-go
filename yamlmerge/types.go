@@ -530,10 +530,18 @@ func MatchYAMLOwners(template YAMLAnalysis, destination YAMLAnalysis) YAMLOwnerM
 }
 
 func MergeYAML(templateSource string, destinationSource string, dialect YAMLDialect) astmerge.MergeResult[string] {
-	return MergeYAMLWithBackend(templateSource, destinationSource, dialect, BackendKreuzberg)
+	return MergeYAMLWithBackendAndOptions(templateSource, destinationSource, dialect, BackendKreuzberg, astmerge.MergeOptions{})
+}
+
+func MergeYAMLWithOptions(templateSource string, destinationSource string, dialect YAMLDialect, options astmerge.MergeOptions) astmerge.MergeResult[string] {
+	return MergeYAMLWithBackendAndOptions(templateSource, destinationSource, dialect, BackendKreuzberg, options)
 }
 
 func MergeYAMLWithBackend(templateSource string, destinationSource string, dialect YAMLDialect, backend YAMLBackend) astmerge.MergeResult[string] {
+	return MergeYAMLWithBackendAndOptions(templateSource, destinationSource, dialect, backend, astmerge.MergeOptions{})
+}
+
+func MergeYAMLWithBackendAndOptions(templateSource string, destinationSource string, dialect YAMLDialect, backend YAMLBackend, options astmerge.MergeOptions) astmerge.MergeResult[string] {
 	if backend != BackendKreuzberg {
 		return astmerge.MergeResult[string]{
 			OK:          false,
@@ -544,5 +552,5 @@ func MergeYAMLWithBackend(templateSource string, destinationSource string, diale
 	if dialect != DialectYAML {
 		return astmerge.MergeResult[string]{Diagnostics: []astmerge.Diagnostic{unsupportedFeature("Unsupported YAML dialect.")}}
 	}
-	return corebridge.MergeTemplate(corebridge.YAML, string(dialect), "yaml", templateSource, destinationSource, destinationPreferredArrayPolicy())
+	return corebridge.MergeTemplateWithOptions(corebridge.YAML, string(dialect), "yaml", templateSource, destinationSource, options, destinationPreferredArrayPolicy())
 }

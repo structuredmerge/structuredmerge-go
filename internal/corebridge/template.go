@@ -28,8 +28,13 @@ var (
 
 // MergeTemplate runs a directional kernel merge with the specified grammar.
 func MergeTemplate(profile Profile, dialect, grammar, template, destination string, policies ...astmerge.PolicyReference) astmerge.MergeResult[string] {
+	return MergeTemplateWithOptions(profile, dialect, grammar, template, destination, astmerge.MergeOptions{}, policies...)
+}
+
+// MergeTemplateWithOptions runs a directional kernel merge with explicit two-way options.
+func MergeTemplateWithOptions(profile Profile, dialect, grammar, template, destination string, options astmerge.MergeOptions, policies ...astmerge.PolicyReference) astmerge.MergeResult[string] {
 	result, err := Execute(Request{
-		Profile: profile, Dialect: dialect, ParserLanguage: grammar, Policy: Merge2Policy(),
+		Profile: profile, Dialect: dialect, ParserLanguage: grammar, Policy: Merge2PolicyWithOptions(options),
 		Sources: map[core.SourceRole]string{core.SourceRoleIncoming: template, core.SourceRoleCurrent: destination},
 	})
 	if err != nil {
