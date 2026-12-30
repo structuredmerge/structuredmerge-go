@@ -98,6 +98,10 @@ func MatchYAMLOwners(template, destination yamlmerge.YAMLAnalysis) yamlmerge.YAM
 }
 
 func MergeYAML(templateSource string, destinationSource string, dialect yamlmerge.YAMLDialect, backend ...string) astmerge.MergeResult[string] {
+	return MergeYAMLWithOptions(templateSource, destinationSource, dialect, astmerge.MergeOptions{}, backend...)
+}
+
+func MergeYAMLWithOptions(templateSource string, destinationSource string, dialect yamlmerge.YAMLDialect, options astmerge.MergeOptions, backend ...string) astmerge.MergeResult[string] {
 	requested := BackendGoccyGoYAML
 	if len(backend) > 0 && backend[0] != "" {
 		requested = backend[0]
@@ -121,5 +125,5 @@ func MergeYAML(templateSource string, destinationSource string, dialect yamlmerg
 		}
 		return astmerge.MergeResult[string]{Diagnostics: destination.Diagnostics}
 	}
-	return yamlmerge.MergeYAML(templateSource, destinationSource, dialect)
+	return yamlmerge.MergeYAMLWithOptions(templateSource, destinationSource, dialect, options)
 }

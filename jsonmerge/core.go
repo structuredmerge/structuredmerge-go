@@ -78,8 +78,13 @@ func ParseJSONWithLanguagePack(source string, dialect JSONDialect) astmerge.Pars
 // template-into-current merge2: destination values and arrays win, template-only
 // members are added, and invalid input fails closed.
 func MergeJSON(templateSource string, destinationSource string, dialect JSONDialect) astmerge.MergeResult[string] {
+	return MergeJSONWithOptions(templateSource, destinationSource, dialect, astmerge.MergeOptions{})
+}
+
+// MergeJSONWithOptions merges template into destination with explicit two-way options.
+func MergeJSONWithOptions(templateSource string, destinationSource string, dialect JSONDialect, options astmerge.MergeOptions) astmerge.MergeResult[string] {
 	result, err := corebridge.Execute(corebridge.Request{Profile: coreProfile, Dialect: string(dialect),
-		ParserLanguage: parserLanguage(dialect), Policy: corebridge.Merge2Policy(),
+		ParserLanguage: parserLanguage(dialect), Policy: corebridge.Merge2PolicyWithOptions(options),
 		Sources: map[core.SourceRole]string{core.SourceRoleIncoming: templateSource, core.SourceRoleCurrent: destinationSource}})
 	if err != nil {
 		return astmerge.MergeResult[string]{OK: false, Diagnostics: corebridge.Failure(err), Policies: []astmerge.PolicyReference{}}

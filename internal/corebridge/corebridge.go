@@ -58,8 +58,22 @@ func parserID(language string) (string, error) {
 
 // Merge2Policy is core's current-preferred template-into-current policy.
 func Merge2Policy() core.OperationPolicy {
-	return core.NewOperationPolicyMerge2(core.DirectionalMergePolicy{
-		DirectionalMerge: "template-into-current", RenderPolicy: "source-preserving"})
+	return Merge2PolicyWithOptions(astmerge.MergeOptions{})
+}
+
+// Merge2PolicyWithOptions builds a directional merge2 policy from caller options.
+func Merge2PolicyWithOptions(options astmerge.MergeOptions) core.OperationPolicy {
+	policy := core.DirectionalMergePolicy{
+		DirectionalMerge: "template-into-current",
+		RenderPolicy:     "source-preserving",
+	}
+	if options.Preference != "" {
+		policy.Preference = core.Ptr(string(options.Preference))
+	}
+	if options.AddTemplateOnlyNodes != nil {
+		policy.AddTemplateOnlyNodes = core.Ptr(*options.AddTemplateOnlyNodes)
+	}
+	return core.NewOperationPolicyMerge2(policy)
 }
 
 // AnalyzePolicy requests a default analysis.

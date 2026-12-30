@@ -27,7 +27,7 @@ func deref(text *string) string {
 }
 
 func TestATemplateMergeReportsATextFallback(t *testing.T) {
-	result := MergeTemplate(YAML, "yaml", "yaml", "b: 1\n", "  a: 1\n")
+	result := MergeTemplate(YAML, "yaml", "yaml", "b: 1\n", ":\n  - [\n")
 	if !result.OK || len(result.Diagnostics) != 1 || result.Diagnostics[0].Category != astmerge.CategoryFallbackApplied {
 		t.Fatalf("unexpected merge: %+v", result)
 	}
