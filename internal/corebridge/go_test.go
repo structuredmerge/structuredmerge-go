@@ -1,9 +1,8 @@
 package corebridge
 
 import (
+	"strings"
 	"testing"
-
-	"github.com/structuredmerge/structuredmerge-go/astmerge"
 )
 
 func TestMergeGoTemplateReadsASnippetInThePackageOfTheOtherSide(t *testing.T) {
@@ -26,9 +25,12 @@ func deref(text *string) string {
 	return *text
 }
 
-func TestATemplateMergeReportsATextFallback(t *testing.T) {
-	result := MergeTemplate(YAML, "yaml", "yaml", "b: 1\n", ":\n  - [\n")
-	if !result.OK || len(result.Diagnostics) != 1 || result.Diagnostics[0].Category != astmerge.CategoryFallbackApplied {
+func TestMergeYAMLTemplateAlignsMismatchedIndentation(t *testing.T) {
+	result := MergeTemplate(YAML, "yaml", "yaml", "b: 1\n", "  a: 1\n")
+	if !result.OK || result.Output == nil || len(result.Diagnostics) != 0 {
 		t.Fatalf("unexpected merge: %+v", result)
+	}
+	if !strings.Contains(*result.Output, "  a: 1\n") || !strings.Contains(*result.Output, "  b: 1\n") {
+		t.Fatalf("expected aligned YAML output, got %q", *result.Output)
 	}
 }
